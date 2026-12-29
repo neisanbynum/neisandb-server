@@ -9,10 +9,16 @@ import {
   type DocumentArray,
   DocumentArraySchema,
   DocumentSchema,
+  type FindManyResult,
   type FindManySearch,
   FindManySearchSchema,
+  type FindOneResult,
   type FindOneSearch,
   FindOneSearchSchema,
+  type InsertData,
+  InsertDataSchema,
+  type InsertManyData,
+  InsertManyDataSchema,
   type InsertManyResult,
   InsertManyResultSchema,
 } from "./types";
@@ -77,57 +83,48 @@ export class Collection {
     return this.database.dropCollection(this);
   }
 
-  async find(search: FindManySearch): Promise<DocumentArray> {
-    const selector = FindManySearchSchema.parse(search);
+  async find(search: FindManySearch): Promise<FindManyResult> {
+    this.ensureConnected();
 
-    const indexes = Object.keys(selector);
-    await this.pouch.createIndex({
-      index: {
-        fields: indexes,
-      },
+    const result = await this.pouch.find({
+      selector: FindManySearchSchema.parse(search),
     });
-
-    const result = await this.pouch.find({ selector });
 
     return DocumentArraySchema.parse(result.docs);
   }
 
-  async findOne(search: FindOneSearch) {
-    const selector = FindOneSearchSchema.parse(search);
+  async findOne(search: FindOneSearch): Promise<FindOneResult | null> {
+    this.ensureConnected();
 
-    if (typeof selector !== "string") {
-      const indexes = Object.keys(selector);
-      await this.pouch.createIndex({
-        index: {
-          fields: indexes,
-        },
-      });
-    }
+    const selector = FindOneSearchSchema.parse(search);
 
     const results = await this.pouch.find({
       selector: typeof selector === "string" ? { _id: selector } : selector,
+      limit: 1,
     });
 
-    return DocumentSchema.parse(results.docs.at(0));
+    const doc = results.docs.at(0);
+
+    return !doc ? null : DocumentSchema.parse(doc);
   }
 
-  async insert(document: Document): Promise<string> {
+  async insert(document: InsertData): Promise<string> {
     if (this.disposed) {
       throw new DisposedError(`Collection "${this.name}" has been disposed`);
     }
 
     const result = await this.pouch.put({
       _id: Bun.randomUUIDv7(),
-      ...DocumentSchema.parse(document),
+      ...InsertDataSchema.parse(document),
     });
 
     return result.id;
   }
 
-  async insertMany(documents: DocumentArray): Promise<InsertManyResult> {
+  async insertMany(documents: InsertManyData): Promise<InsertManyResult> {
     this.ensureConnected();
 
-    const docs = DocumentArraySchema.parse(documents).map((doc) => ({
+    const docs = InsertManyDataSchema.parse(documents).map((doc) => ({
       _id: Bun.randomUUIDv7(),
       ...doc,
     }));

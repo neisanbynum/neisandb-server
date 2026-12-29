@@ -4,23 +4,10 @@ import * as z from "zod/v4";
 export const DocumentKeySchema = z.string(
   "Document keys must be string values",
 );
-export const DocumentSchema = z
-  .record(DocumentKeySchema, z.json("Document values must be JSON compatible"))
-  .refine((doc) => !("_rev" in doc), {
-    error: `Inserted document cannot contain reserved key "_rev"`,
-    path: ["_rev"],
-  })
-  .refine((doc) => !("_deleted" in doc), {
-    error: `Inserted document cannot contain reserved key "_deleted"`,
-    path: ["_deleted"],
-  })
-  .refine((doc) => !("_id" in doc), {
-    error: `Inserted document cannot contain reserved key "_id"`,
-    path: ["_id"],
-  })
-  .refine((doc) => Object.keys(doc).every((key) => !key.startsWith("_")), {
-    error: `Inserted document cannot contain reserved keys starting with "_"`,
-  });
+export const DocumentSchema = z.record(
+  DocumentKeySchema,
+  z.json("Document values must be JSON compatible"),
+);
 export type Document = z.infer<typeof DocumentSchema>;
 
 export const DocumentIDSchema = z.uuidv7(`Document "_id" must be UUIDv7`);
@@ -37,7 +24,7 @@ export const FindFilterSchema = z.record(
   DocumentKeySchema,
   z.union([
     z.json(),
-    z.record(
+    z.partialRecord(
       z.enum([
         "$lt",
         "$gt",
@@ -72,9 +59,38 @@ export const FindOneSearchSchema = z.union(
 export type FindOneSearch = z.infer<typeof FindOneSearchSchema>;
 
 export const FindManySearchSchema = FindFilterSchema;
-export type FindManySearch = z.infer<typeof FindOneSearchSchema>;
+export type FindManySearch = z.infer<typeof FindManySearchSchema>;
+
+export const FindOneResultSchema = DocumentSchema;
+export type FindOneResult = z.infer<typeof FindOneResultSchema>;
+
+export const FindManyResultSchema = z.array(DocumentSchema);
+export type FindManyResult = z.infer<typeof FindManyResultSchema>;
 
 // Insert Operation
+export const InsertDataSchema = DocumentSchema.refine(
+  (doc) => !("_rev" in doc),
+  {
+    error: `Inserted document cannot contain reserved key "_rev"`,
+    path: ["_rev"],
+  },
+)
+  .refine((doc) => !("_deleted" in doc), {
+    error: `Inserted document cannot contain reserved key "_deleted"`,
+    path: ["_deleted"],
+  })
+  .refine((doc) => !("_id" in doc), {
+    error: `Inserted document cannot contain reserved key "_id"`,
+    path: ["_id"],
+  })
+  .refine((doc) => Object.keys(doc).every((key) => !key.startsWith("_")), {
+    error: `Inserted document cannot contain reserved keys starting with "_"`,
+  });
+export type InsertData = z.infer<typeof InsertDataSchema>;
+
+export const InsertManyDataSchema = z.array(InsertDataSchema);
+export type InsertManyData = z.infer<typeof InsertManyDataSchema>;
+
 export const InsertManyResultSchema = z.object({
   inserted: z.array(
     z.uuidv7(`Inserted "_id"s must be UUID`),
