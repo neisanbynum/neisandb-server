@@ -96,7 +96,7 @@ export class Collection {
   }
 
   drop() {
-    return this.connection.query(`DROP TABLE IF EXISTS ${this.name}`).get();
+    return this.db.drop(this.name);
   }
 
   async insert(record: Record<string, unknown>): Promise<number> {

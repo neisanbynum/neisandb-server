@@ -51,4 +51,15 @@ export class StorageEngine {
     this.collections.clear();
     this.db.close();
   }
+
+  drop(collection: string) {
+    if (!this.collections.has(collection)) return;
+
+    const result = this.connection
+      .query(`DROP TABLE IF EXISTS ${collection}`)
+      .get();
+    this.collections.delete(collection);
+
+    return result;
+  }
 }
