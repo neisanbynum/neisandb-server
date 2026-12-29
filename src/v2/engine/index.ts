@@ -31,12 +31,11 @@ export class Database {
     this.disposed = true;
 
     const collections = Array.from(this.collections.values());
-    this.collections.clear();
 
     await Promise.all(collections.map((collection) => collection.close()));
   }
 
-  async closeCollection(collection: Collection): Promise<boolean> {
+  closeCollection(collection: Collection): boolean {
     if (!this.collections.has(collection.name)) return false;
     if (this.collections.get(collection.name) !== collection) return false;
 

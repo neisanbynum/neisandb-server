@@ -22,10 +22,24 @@ export class Collection {
   }
 
   async close(): Promise<boolean> {
+    if (this.disposed) return false;
+
+    this.disposed = true;
+
+    try {
+      await this.pouch.close();
+    } catch (error) {
+      this.disposed = false;
+      throw error;
+    }
+
     return this.database.closeCollection(this);
   }
 
   async destroy(): Promise<void> {
+    const closed = await this.close();
+    if (!closed) return;
+
     return this.pouch.destroy();
   }
 
