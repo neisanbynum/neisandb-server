@@ -23,7 +23,6 @@ export class Collection {
 
   async close(): Promise<boolean> {
     if (this.disposed) return false;
-
     this.disposed = true;
 
     try {
@@ -37,10 +36,17 @@ export class Collection {
   }
 
   async destroy(): Promise<void> {
-    const closed = await this.close();
-    if (!closed) return;
+    if (this.disposed) return;
+    this.disposed = true;
 
-    return this.pouch.destroy();
+    try {
+      await this.pouch.destroy();
+    } catch (error) {
+      this.disposed = false;
+      throw error;
+    }
+
+    this.database.closeCollection(this);
   }
 
   async drop(): Promise<boolean> {

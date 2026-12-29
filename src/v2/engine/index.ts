@@ -63,6 +63,6 @@ export class Database {
 
     await coll.destroy();
 
-    return this.collections.delete(collection.name);
+    return true;
   }
 }
