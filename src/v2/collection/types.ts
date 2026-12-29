@@ -20,37 +20,106 @@ export const DocumentArraySchema = z.array(
 export type DocumentArray = Array<Document>;
 
 // Find Operation
-export const FindFilterSchema = z.record(
-  DocumentKeySchema,
-  z.union([
-    z.json(),
-    z.partialRecord(
-      z.enum([
-        "$lt",
-        "$gt",
-        "$lte",
-        "$gte",
-        "$eq",
-        "$ne",
-        "$exists",
-        "$type",
-        "$in",
-        "$and",
-        "$nin",
-        "$all",
-        "$size",
-        "$or",
-        "$nor",
-        "$not",
-        "$mod",
-        "$regex",
-        "$elemMatch",
-      ]),
-      z.json(),
-    ),
-  ]),
+export const FindValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.null(),
+  z.array(z.json()),
+]);
+export type FindValue = z.infer<typeof FindValueSchema>;
+
+export const FindOperatorSchema = z
+  .strictObject({
+    // Comparison
+    $eq: z.json().optional(),
+    $ne: z.json().optional(),
+    $gt: z.json().optional(),
+    $gte: z.json().optional(),
+    $lt: z.json().optional(),
+    $lte: z.json().optional(),
+
+    // Membership
+    $in: z.array(z.json()).optional(),
+    $nin: z.array(z.json()).optional(),
+
+    // Element
+    $exists: z.boolean().optional(),
+    $type: z
+      .enum(["null", "boolean", "number", "string", "array", "object"])
+      .optional(),
+
+    // Array
+    $all: z.array(z.json()).optional(),
+    $size: z.int().nonnegative().optional(),
+
+    // Evaluation
+    $regex: z.string().optional(),
+    $mod: z.tuple([z.int().refine((value) => value !== 0), z.int()]).optional(),
+  })
+  .refine((operators) => Object.keys(operators).length > 0, {
+    error: "At least one comparison operator is required",
+  });
+export type FindOperator = z.infer<typeof FindOperatorSchema>;
+
+export const FindConditionSchema = z.union([
+  FindValueSchema,
+  FindOperatorSchema,
+]);
+export type FindCondition = z.infer<typeof FindConditionSchema>;
+
+export const FindFilterSchema: z.ZodType<FindFilter> = z.lazy(() =>
+  z.record(z.string(), z.unknown()).transform((filter, ctx) => {
+    const result: FindFilter = {};
+
+    for (const [key, value] of Object.entries(filter)) {
+      const schema = (() => {
+        switch (key) {
+          case "$and":
+          case "$or":
+          case "$nor":
+            return z.array(FindFilterSchema).nonempty();
+
+          case "$not":
+            return FindFilterSchema;
+
+          default:
+            return key.startsWith("$") ? undefined : FindConditionSchema;
+        }
+      })();
+
+      if (!schema) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `Unknown logical operator "${key}"`,
+        });
+        continue;
+      }
+
+      const parsed = schema.safeParse(value);
+
+      if (!parsed.success) {
+        for (const issue of parsed.error.issues) {
+          ctx.addIssue({
+            code: "custom",
+            path: [key, ...issue.path],
+            message: issue.message,
+          });
+        }
+
+        continue;
+      }
+
+      result[key] = parsed.data;
+    }
+
+    return result;
+  }),
 );
-export type FindFilter = z.infer<typeof FindFilterSchema>;
+export type FindFilter = {
+  [key: string]: FindCondition | FindFilter | Array<FindFilter>;
+};
 
 export const FindOneSearchSchema = z.union(
   [DocumentIDSchema, FindFilterSchema],
