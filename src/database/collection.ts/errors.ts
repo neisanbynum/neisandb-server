@@ -15,3 +15,10 @@ export class CorruptedDataError extends Error {
     this.name = "CorruptedDataError";
   }
 }
+
+export class DisposedCollectionError extends Error {
+  constructor(collection: string) {
+    super(`Collection "${collection}" has been disposed`);
+    this.name = "DisposedCollectionError";
+  }
+}

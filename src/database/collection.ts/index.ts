@@ -2,7 +2,11 @@ import { decode, encode } from "@msgpack/msgpack";
 import * as z from "zod/v4";
 import { RecordLocker, type RecordLockerOptions } from "../locking";
 import type { StorageEngine } from "../storage-engine";
-import { CorruptedDataError, CorruptedRowError } from "./errors";
+import {
+  CorruptedDataError,
+  CorruptedRowError,
+  DisposedCollectionError,
+} from "./errors";
 import type { AcquireReturn, Filter } from "./types";
 export type * from "./types";
 
@@ -28,6 +32,8 @@ export class Collection {
   private readonly db: StorageEngine;
   private readonly locker: RecordLocker;
 
+  private disposed = false;
+
   constructor(
     db: StorageEngine,
     readonly name: string,
@@ -45,10 +51,17 @@ export class Collection {
   }
 
   [Symbol.dispose]() {
+    if (this.disposed) return;
+
+    this.disposed = true;
     this.locker.dispose();
   }
 
   get connection() {
+    if (this.disposed) {
+      throw new DisposedCollectionError(this.name);
+    }
+
     return this.db.connection;
   }
 

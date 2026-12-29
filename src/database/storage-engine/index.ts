@@ -60,7 +60,7 @@ export class StorageEngine {
       return false;
     }
 
-    this.connection.run(`DROP TABLE IF EXISTS ${collection}`);
+    this.connection.run(`DROP TABLE IF EXISTS ${collection.name}`);
 
     collection[Symbol.dispose]();
     this.collections.delete(collection.name);
