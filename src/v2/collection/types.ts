@@ -1,10 +1,11 @@
 import * as z from "zod/v4";
 
+// Shared
+export const DocumentKeySchema = z.string(
+  "Document keys must be string values",
+);
 export const DocumentSchema = z
-  .record(
-    z.string("Document keys must be string values"),
-    z.json("Document values must be JSON compatible"),
-  )
+  .record(DocumentKeySchema, z.json("Document values must be JSON compatible"))
   .refine((doc) => !("_rev" in doc), {
     error: `Inserted document cannot contain reserved key "_rev"`,
     path: ["_rev"],
@@ -22,12 +23,58 @@ export const DocumentSchema = z
   });
 export type Document = z.infer<typeof DocumentSchema>;
 
+export const DocumentIDSchema = z.uuidv7(`Document "_id" must be UUIDv7`);
+export type DocumentID = z.infer<typeof DocumentIDSchema>;
+
 export const DocumentArraySchema = z.array(
   DocumentSchema,
   "Must be an array of documents",
 );
 export type DocumentArray = Array<Document>;
 
+// Find Operation
+export const FindFilterSchema = z.record(
+  DocumentKeySchema,
+  z.union([
+    z.json(),
+    z.record(
+      z.enum([
+        "$lt",
+        "$gt",
+        "$lte",
+        "$gte",
+        "$eq",
+        "$ne",
+        "$exists",
+        "$type",
+        "$in",
+        "$and",
+        "$nin",
+        "$all",
+        "$size",
+        "$or",
+        "$nor",
+        "$not",
+        "$mod",
+        "$regex",
+        "$elemMatch",
+      ]),
+      z.json(),
+    ),
+  ]),
+);
+export type FindFilter = z.infer<typeof FindFilterSchema>;
+
+export const FindOneSearchSchema = z.union(
+  [DocumentIDSchema, FindFilterSchema],
+  `"findOne" search must be _id or filter`,
+);
+export type FindOneSearch = z.infer<typeof FindOneSearchSchema>;
+
+export const FindManySearchSchema = FindFilterSchema;
+export type FindManySearch = z.infer<typeof FindOneSearchSchema>;
+
+// Insert Operation
 export const InsertManyResultSchema = z.object({
   inserted: z.array(
     z.uuidv7(`Inserted "_id"s must be UUID`),

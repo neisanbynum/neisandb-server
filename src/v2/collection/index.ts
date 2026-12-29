@@ -9,6 +9,10 @@ import {
   type DocumentArray,
   DocumentArraySchema,
   DocumentSchema,
+  type FindManySearch,
+  FindManySearchSchema,
+  type FindOneSearch,
+  FindOneSearchSchema,
   type InsertManyResult,
   InsertManyResultSchema,
 } from "./types";
@@ -71,6 +75,40 @@ export class Collection {
 
   async drop(): Promise<boolean> {
     return this.database.dropCollection(this);
+  }
+
+  async find(search: FindManySearch): Promise<DocumentArray> {
+    const selector = FindManySearchSchema.parse(search);
+
+    const indexes = Object.keys(selector);
+    await this.pouch.createIndex({
+      index: {
+        fields: indexes,
+      },
+    });
+
+    const result = await this.pouch.find({ selector });
+
+    return DocumentArraySchema.parse(result.docs);
+  }
+
+  async findOne(search: FindOneSearch) {
+    const selector = FindOneSearchSchema.parse(search);
+
+    if (typeof selector !== "string") {
+      const indexes = Object.keys(selector);
+      await this.pouch.createIndex({
+        index: {
+          fields: indexes,
+        },
+      });
+    }
+
+    const results = await this.pouch.find({
+      selector: typeof selector === "string" ? { _id: selector } : selector,
+    });
+
+    return DocumentSchema.parse(results.docs.at(0));
   }
 
   async insert(document: Document): Promise<string> {
