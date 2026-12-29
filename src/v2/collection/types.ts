@@ -78,7 +78,7 @@ export const FindConditionSchema = z.union([
   FindValueSchema,
   FindOperatorSchema,
 ]);
-export type FindCondition = z.infer<typeof FindConditionSchema>;
+export type FindCondition = z.input<typeof FindConditionSchema>;
 
 export const FindFilterSchema: z.ZodType<FindFilter> = z.lazy(() =>
   z.record(z.string(), z.unknown()).transform((filter, ctx) => {
