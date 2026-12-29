@@ -89,14 +89,14 @@ export class Collection {
   async insertMany(documents: DocumentArray): Promise<InsertManyResult> {
     this.ensureConnected();
 
-    if (!documents.length) return { inserted: [], errors: [] };
-
     const docs = DocumentArraySchema.parse(documents).map((doc) => ({
       _id: Bun.randomUUIDv7(),
       ...doc,
     }));
 
-    const results = await this.pouch.bulkDocs(documents);
+    if (!docs.length) return { inserted: [], errors: [] };
+
+    const results = await this.pouch.bulkDocs(docs);
 
     return InsertManyResultSchema.parse(
       results.reduce<InsertManyResult>(

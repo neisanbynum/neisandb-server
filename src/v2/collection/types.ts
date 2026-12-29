@@ -30,7 +30,7 @@ export type DocumentArray = Array<Document>;
 
 export const InsertManyResultSchema = z.object({
   inserted: z.array(
-    z.uuid(`Inserted "_id"s must be UUID`),
+    z.uuidv7(`Inserted "_id"s must be UUID`),
     `Must return array of "inserted._id"s`,
   ),
   errors: z.array(
