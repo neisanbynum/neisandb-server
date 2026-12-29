@@ -25,9 +25,11 @@ export const FindValueSchema = z.union([
   z.number(),
   z.boolean(),
   z.null(),
-  z.array(z.json()),
+  z.array(z.json()).transform((value) => ({
+    $eq: value,
+  })),
 ]);
-export type FindValue = z.infer<typeof FindValueSchema>;
+export type FindValue = z.input<typeof FindValueSchema>;
 
 export const FindOperatorSchema = z
   .strictObject({
@@ -54,7 +56,17 @@ export const FindOperatorSchema = z
     $size: z.int().nonnegative().optional(),
 
     // Evaluation
-    $regex: z.string().optional(),
+    $regex: z
+      .string()
+      .refine((pattern) => {
+        try {
+          new RegExp(pattern);
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Invalid regular expression")
+      .optional(),
     $mod: z.tuple([z.int().refine((value) => value !== 0), z.int()]).optional(),
   })
   .refine((operators) => Object.keys(operators).length > 0, {
