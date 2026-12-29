@@ -1,9 +1,16 @@
 import { Database } from "bun:sqlite";
-import { type RecordLockerOptions } from "../locking";
+import * as z from "zod/v4";
+import { EnhancedMap } from "../../utils/enhanced-map.ts";
 import { Collection } from "../collection.ts";
+import { type RecordLockerOptions } from "../locking";
+
+export const CollectionNameSchema = z
+  .string()
+  .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/);
 
 export class StorageEngine {
   private readonly db: Database;
+  private readonly collections = new EnhancedMap<string, Collection>();
 
   constructor(path: string) {
     this.db = new Database(path, {
@@ -28,7 +35,12 @@ export class StorageEngine {
   }
 
   collection(name: string, options?: RecordLockerOptions) {
-    return new Collection(this, name, options);
+    const normalized = CollectionNameSchema.parse(name).toLowerCase();
+
+    return this.collections.getOrInsertComputed(
+      normalized,
+      () => new Collection(this, normalized, options),
+    );
   }
 
   close() {

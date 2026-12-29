@@ -1,14 +1,14 @@
 import { decode, encode } from "@msgpack/msgpack";
+import * as z from "zod/v4";
 import { RecordLocker, type RecordLockerOptions } from "../locking";
 import type { StorageEngine } from "../storage-engine";
+import { CorruptedDataError, CorruptedRowError } from "./errors";
 import type { AcquireReturn, Filter } from "./types";
 export type * from "./types";
-import * as z from "zod/v4";
-import { CorruptedDataError, CorruptedRowError } from "./errors";
 
 export const RowIDSchema = z
   .number()
-  .nonnegative("Collection row _id cannot be negative");
+  .positive("Collection row _id must be positive");
 export const Uint8ArrayBufferSchema = z.custom<Uint8Array<ArrayBuffer>>(
   (val) => val instanceof Uint8Array && val.buffer instanceof ArrayBuffer,
   { message: "Expected a Uint8Array backed by an ArrayBuffer" },
@@ -33,10 +33,9 @@ export class Collection {
     this.db = db;
     this.locker = new RecordLocker(options);
 
-    const statement = this.connection.query(`
+    const statement = this.connection.run(`
         CREATE TABLE IF NOT EXISTS ${name} (
             _id INTEGER PRIMARY KEY AUTOINCREMENT,
-            _version INTEGER NOT NULL DEFAULT 1,
             _data BLOB NOT NULL
         );
     `);
@@ -54,19 +53,25 @@ export class Collection {
 
       try {
         const row = this.connection
-          .query(`SELECT * FROM ${this.name} WHERE _id = ${search}`)
-          .get();
+          .query(
+            `
+            SELECT _id, _data
+            FROM "${this.name}"
+            WHERE _id = ?
+            `,
+          )
+          .get(search);
         if (!row) {
           this.locker.unlock(search, lock);
           return null;
         }
 
-        const parsedRow = await CollectionRowSchema.safeParseAsync(row);
+        const parsedRow = CollectionRowSchema.safeParse(row);
         if (!parsedRow.success) {
           throw new CorruptedRowError(this.name, search);
         }
 
-        const parsedData = await DecodedRowDataSchema.safeParseAsync(
+        const parsedData = DecodedRowDataSchema.safeParse(
           decode(parsedRow.data._data),
         );
         if (!parsedData.success) {
@@ -75,6 +80,7 @@ export class Collection {
 
         return { lock, data: parsedData.data };
       } catch (error: unknown) {
+        this.locker.unlock(search, lock);
         console.log(error);
         throw error;
       }
@@ -89,17 +95,17 @@ export class Collection {
     }
 
     const encoded = encode(parsedData.data);
-    const _id = this.connection
+    const row = this.connection
       .query(
         `
         INSERT INTO ${this.name} (_data)
-        VALUES (${encoded})
+        VALUES (?)
         RETURNING _id 
     `,
       )
-      .run();
+      .get(encoded);
 
-    const parsedID = await RowIDSchema.safeParseAsync(_id);
+    const parsedID = RowIDSchema.safeParse((row as any)._id);
     if (!parsedID.success) {
       throw new CorruptedRowError(this.name);
     }
