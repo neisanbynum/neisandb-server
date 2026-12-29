@@ -63,7 +63,13 @@ export type FindManySearch = z.infer<typeof FindManySearchSchema>;
 
 export const FindOptionsSchema = z
   .object({
-    fields: z.array(DocumentKeySchema).optional(),
+    fields: z
+      .array(DocumentKeySchema)
+      .optional()
+      .default([])
+      .transform((fields) =>
+        fields ? [...new Set(["_id", "_rev", ...fields])] : fields,
+      ),
     sort: z
       .array(
         z.union([
@@ -72,10 +78,10 @@ export const FindOptionsSchema = z
         ]),
       )
       .optional(),
-    limit: z.number().positive().optional(),
-    skip: z.number().positive().optional(),
+    limit: z.int().positive().optional(),
+    skip: z.int().nonnegative().optional(),
   })
-  .default({});
+  .prefault({});
 export type FindOptions = z.infer<typeof FindOptionsSchema>;
 
 export const FindOneResultSchema = z
