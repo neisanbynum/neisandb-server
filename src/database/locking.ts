@@ -27,8 +27,10 @@ export class RecordLocker {
   }
 
   cleanup() {
+    const now = performance.now();
+
     for (const [id, lock] of this.locks) {
-      if (performance.now() >= lock.expires) {
+      if (now >= lock.expires) {
         this.locks.delete(id);
       }
     }
