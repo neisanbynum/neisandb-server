@@ -1,7 +1,9 @@
 import type { Database } from "@engine";
+import { DisposedError } from "@utils/errors";
 import * as path from "node:path";
 import PouchDB from "pouchdb";
 import PouchDBFind from "pouchdb-find";
+import { DocumentSchema } from "./types";
 
 PouchDB.plugin(PouchDBFind);
 
@@ -55,5 +57,18 @@ export class Collection {
 
   async drop(): Promise<boolean> {
     return this.database.dropCollection(this);
+  }
+
+  async insert(data: Document): Promise<string> {
+    if (this.disposed) {
+      throw new DisposedError(`Collection "${this.name}" has been disposed`);
+    }
+
+    const result = await this.pouch.put({
+      _id: Bun.randomUUIDv7(),
+      ...DocumentSchema.parse(data),
+    });
+
+    return result.id;
   }
 }
