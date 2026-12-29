@@ -13,6 +13,8 @@ import {
   FindOneResultSchema,
   type FindOneSearch,
   FindOneSearchSchema,
+  type FindOptions,
+  FindOptionsSchema,
   type InsertData,
   InsertDataSchema,
   type InsertManyData,
@@ -81,23 +83,35 @@ export class Collection {
     return this.database.dropCollection(this);
   }
 
-  async find(search: FindManySearch): Promise<FindManyResult> {
+  async find(
+    search: FindManySearch,
+    options?: FindOptions,
+  ): Promise<FindManyResult> {
     this.ensureConnected();
+
+    const opts = FindOptionsSchema.parse(options);
 
     const result = await this.pouch.find({
       selector: FindManySearchSchema.parse(search),
+      ...opts,
     });
 
     return FindManyResultSchema.parse(result.docs);
   }
 
-  async findOne(search: FindOneSearch): Promise<FindOneResult | null> {
+  async findOne(
+    search: FindOneSearch,
+    options?: FindOptions,
+  ): Promise<FindOneResult | null> {
     this.ensureConnected();
+
+    const opts = FindOptionsSchema.parse(options);
 
     const selector = FindOneSearchSchema.parse(search);
 
     const results = await this.pouch.find({
       selector: typeof selector === "string" ? { _id: selector } : selector,
+      ...opts,
       limit: 1,
     });
 

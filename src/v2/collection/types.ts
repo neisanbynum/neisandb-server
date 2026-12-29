@@ -61,10 +61,32 @@ export type FindOneSearch = z.infer<typeof FindOneSearchSchema>;
 export const FindManySearchSchema = FindFilterSchema;
 export type FindManySearch = z.infer<typeof FindManySearchSchema>;
 
-export const FindOneResultSchema = DocumentSchema;
+export const FindOptionsSchema = z
+  .object({
+    fields: z.array(DocumentKeySchema).optional(),
+    sort: z
+      .array(
+        z.union([
+          DocumentKeySchema,
+          z.record(DocumentKeySchema, z.enum(["asc", "desc"])),
+        ]),
+      )
+      .optional(),
+    limit: z.number().positive().optional(),
+    skip: z.number().positive().optional(),
+  })
+  .default({});
+export type FindOptions = z.infer<typeof FindOptionsSchema>;
+
+export const FindOneResultSchema = z
+  .object({
+    _id: DocumentIDSchema,
+    _rev: z.string(),
+  })
+  .catchall(z.json());
 export type FindOneResult = z.infer<typeof FindOneResultSchema>;
 
-export const FindManyResultSchema = z.array(DocumentSchema);
+export const FindManyResultSchema = z.array(FindOneResultSchema);
 export type FindManyResult = z.infer<typeof FindManyResultSchema>;
 
 // Insert Operation
