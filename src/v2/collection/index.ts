@@ -10,9 +10,11 @@ import {
   DocumentArraySchema,
   DocumentSchema,
   type FindManyResult,
+  FindManyResultSchema,
   type FindManySearch,
   FindManySearchSchema,
   type FindOneResult,
+  FindOneResultSchema,
   type FindOneSearch,
   FindOneSearchSchema,
   type InsertData,
@@ -90,7 +92,7 @@ export class Collection {
       selector: FindManySearchSchema.parse(search),
     });
 
-    return DocumentArraySchema.parse(result.docs);
+    return FindManyResultSchema.parse(result.docs);
   }
 
   async findOne(search: FindOneSearch): Promise<FindOneResult | null> {
@@ -105,7 +107,7 @@ export class Collection {
 
     const doc = results.docs.at(0);
 
-    return !doc ? null : DocumentSchema.parse(doc);
+    return !doc ? null : FindOneResultSchema.parse(doc);
   }
 
   async insert(document: InsertData): Promise<string> {
