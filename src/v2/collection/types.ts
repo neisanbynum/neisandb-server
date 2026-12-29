@@ -77,11 +77,11 @@ export const FindOptionsSchema = z
         ]),
       )
       .optional(),
-    limit: z.int().positive().optional(),
+    limit: z.int().positive().default(Number.MAX_SAFE_INTEGER),
     skip: z.int().nonnegative().optional(),
   })
   .prefault({});
-export type FindOptions = z.infer<typeof FindOptionsSchema>;
+export type FindOptions = z.input<typeof FindOptionsSchema>;
 
 export const FindOneResultSchema = z
   .object({
