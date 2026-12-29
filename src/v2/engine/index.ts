@@ -1,20 +1,69 @@
-import PouchDB from "pouchdb";
-import PouchDBFind from "pouchdb-find";
+import { Collection } from "@collection";
+import { EnhancedMap } from "@utils/enhanced-map";
+import { NormalizedNameSchema } from "@utils/naming";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-PouchDB.plugin(PouchDBFind);
-
-const directory = process.env.NEISANDB_DATA_DIR ?? "./data";
-fs.mkdirSync(directory, { recursive: true });
-
 export class Database {
-  private db: PouchDB.Database;
+  readonly name: string;
+  readonly directory: string;
 
-  constructor(
-    name: string,
-    options?: PouchDB.Configuration.DatabaseConfiguration | undefined,
-  ) {
-    this.db = new PouchDB(name, options);
+  private readonly collections = new EnhancedMap<string, Collection>();
+
+  private disposed = false;
+
+  constructor(name: string) {
+    this.name = NormalizedNameSchema.parse(name);
+
+    this.directory = path.resolve(
+      process.env.NEISANDB_DATA_DIR ?? "./data",
+      this.name,
+    );
+    fs.mkdirSync(this.directory, { recursive: true });
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.close();
+  }
+
+  async close(): Promise<void> {
+    if (this.disposed) return;
+    this.disposed = true;
+
+    const collections = Array.from(this.collections.values());
+    this.collections.clear();
+
+    await Promise.all(collections.map((collection) => collection.close()));
+  }
+
+  async closeCollection(collection: Collection): Promise<boolean> {
+    if (!this.collections.has(collection.name)) return false;
+    if (this.collections.get(collection.name) !== collection) return false;
+
+    return this.collections.delete(collection.name);
+  }
+
+  collection(name: string): Collection {
+    if (this.disposed) {
+      throw new Error(`Database "${this.name}" has been disposed`);
+    }
+
+    const normalized = NormalizedNameSchema.parse(name);
+
+    return this.collections.getOrInsertComputed(
+      normalized,
+      () => new Collection(this, normalized),
+    );
+  }
+
+  async dropCollection(collection: Collection): Promise<boolean> {
+    if (!this.collections.has(collection.name)) return false;
+
+    const coll = this.collections.get(collection.name);
+    if (coll !== collection) return false;
+
+    await coll.destroy();
+
+    return this.collections.delete(collection.name);
   }
 }

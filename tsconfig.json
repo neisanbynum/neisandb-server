@@ -8,6 +8,19 @@
     "jsx": "react-jsx",
     "allowJs": true,
     "types": ["bun"],
+    "paths": {
+      "@app/*": ["./src/v2/*.ts"],
+      "@collection": ["./src/v2/collection/index.ts"],
+      "@collection/*": ["./src/v2/collection/*.ts"],
+      "@endpoint": ["./src/v2/endpoint/index.ts"],
+      "@endpoint/*": ["./src/v2/endpoint/*.ts"],
+      "@engine": ["./src/v2/engine/index.ts"],
+      "@engine/*": ["./src/v2/engine/*.ts"],
+      "@locking": ["./src/v2/locking/index.ts"],
+      "@locking/*": ["./src/v2/locking/*.ts"],
+      "@utils": ["./src/v2/utils/index.ts"],
+      "@utils/*": ["./src/v2/utils/*.ts"]
+    },
 
     // Bundler mode
     "moduleResolution": "bundler",
