@@ -52,6 +52,13 @@ export class StorageEngine {
     this.db.close();
   }
 
+  closeCollection(collection: Collection): boolean {
+    if (!this.collections.has(collection.name)) return false;
+    if (this.collections.get(collection.name) !== collection) return false;
+
+    return this.collections.delete(collection.name);
+  }
+
   dropCollection(collection: Collection): boolean {
     if (
       !this.collections.has(collection.name) ||
@@ -60,7 +67,7 @@ export class StorageEngine {
       return false;
     }
 
-    this.connection.run(`DROP TABLE IF EXISTS ${collection.name}`);
+    this.connection.run(`DROP TABLE IF EXISTS "${collection.name}"`);
 
     collection[Symbol.dispose]();
     this.collections.delete(collection.name);

@@ -1,0 +1,26 @@
+services:
+  neisandb:
+    container_name: neisandb-server
+
+    build:
+      context: .
+      target: development
+
+    ports:
+      - "127.0.0.1:7400:7400"
+
+    environment:
+      NODE_ENV: development
+      NEISANDB_DATA_DIR: /var/lib/neisandb
+      NEISANDB_PORT: "7400"
+
+    volumes:
+      - ./src:/app/src
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - neisandb-data:/var/lib/neisandb
+
+    init: true
+    stop_grace_period: 30s
+
+volumes:
+  neisandb-data:

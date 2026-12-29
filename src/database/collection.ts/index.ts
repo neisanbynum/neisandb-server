@@ -108,6 +108,10 @@ export class Collection {
     }
   }
 
+  close(): boolean {
+    return this.db.closeCollection(this);
+  }
+
   drop(): boolean {
     return this.db.dropCollection(this);
   }
