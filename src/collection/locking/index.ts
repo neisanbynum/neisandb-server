@@ -1,16 +1,16 @@
 import { randomUUIDv7 } from "bun";
 import { EnhancedMap } from "../../utils/enhanced-map";
-import type { QueuedLock, RecordLock, RecordLockerOptions } from "./types";
 import {
   DisposedLockerError,
   LockError,
   LockQueueFullError,
   LockTimeoutError,
 } from "./errors";
+import type { QueuedLock, RecordLock, RecordLockerOptions } from "./types";
 
 export class RecordLocker {
   private readonly locks = new EnhancedMap<number, RecordLock>();
-  private readonly queues = new Map<number, Set<QueuedLock>>();
+  private readonly queues = new EnhancedMap<number, Set<QueuedLock>>();
 
   private cleaner: ReturnType<typeof setInterval>;
 
@@ -51,8 +51,10 @@ export class RecordLocker {
   private advance(id: number): void {
     this.locks.delete(id);
 
-    const queue = this.queues.get(id);
-    if (!queue) return;
+    const queue = this.queues.getOrInsertComputed(
+      id,
+      () => new Set<QueuedLock>(),
+    );
 
     for (const queued of queue) {
       queue.delete(queued);
@@ -109,7 +111,7 @@ export class RecordLocker {
     for (const queue of this.queues.values()) {
       for (const queued of queue) {
         queued.dispose();
-        queued.reject(new Error("RecordLocker has been disposed"));
+        queued.reject(new DisposedLockerError());
       }
     }
 
@@ -157,7 +159,10 @@ export class RecordLocker {
       throw new LockError(id);
     }
 
-    const queue = this.queues.get(id) ?? new Set<QueuedLock>();
+    const queue = this.queues.getOrInsertComputed(
+      id,
+      () => new Set<QueuedLock>(),
+    );
 
     if (queue.size >= this.maxQueueSize) {
       throw new LockQueueFullError(id);
