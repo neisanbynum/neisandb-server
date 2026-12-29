@@ -26,6 +26,10 @@ export class RecordLocker {
     }, 1000 * 5);
   }
 
+  get expiration(): number {
+    return performance.now() + 10_000;
+  }
+
   dispose() {
     clearInterval(this.cleanup);
   }
@@ -35,9 +39,8 @@ export class RecordLocker {
       throw new LockError(id);
     }
 
-    const now = performance.now();
-    const key = randomUUIDv7("base64", now);
-    this.locks.set(id, { key, expires: now + 1000 * 10 });
+    const key = randomUUIDv7("base64");
+    this.locks.set(id, { key, expires: this.expiration });
     return key;
   }
 
@@ -47,7 +50,12 @@ export class RecordLocker {
     const lock = this.locks.get(id);
     if (performance.now() >= lock.expires) return false;
 
-    return key === lock.key;
+    if (key === lock.key) {
+      lock.expires = this.expiration;
+      return true;
+    }
+
+    return false;
   }
 
   unlock(id: number, key: string): boolean {
