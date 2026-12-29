@@ -61,8 +61,6 @@ export class Database {
     const coll = this.collections.get(collection.name);
     if (coll !== collection) return false;
 
-    await coll.destroy();
-
-    return true;
+    return coll.destroy();
   }
 }

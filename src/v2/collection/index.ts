@@ -35,8 +35,8 @@ export class Collection {
     return this.database.closeCollection(this);
   }
 
-  async destroy(): Promise<void> {
-    if (this.disposed) return;
+  async destroy(): Promise<boolean> {
+    if (this.disposed) return false;
     this.disposed = true;
 
     try {
@@ -46,7 +46,7 @@ export class Collection {
       throw error;
     }
 
-    this.database.closeCollection(this);
+    return this.database.closeCollection(this);
   }
 
   async drop(): Promise<boolean> {
