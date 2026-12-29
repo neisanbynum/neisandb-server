@@ -9,7 +9,7 @@
     "allowJs": true,
     "types": ["bun"],
     "paths": {
-      "@app/*": ["./src/v2/*.ts"],
+      "@app/*": ["./src/v2/index.ts"],
       "@collection": ["./src/v2/collection/index.ts"],
       "@collection/*": ["./src/v2/collection/*.ts"],
       "@endpoint": ["./src/v2/endpoint/index.ts"],

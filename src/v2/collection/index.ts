@@ -8,7 +8,7 @@ PouchDB.plugin(PouchDBFind);
 export class Collection {
   private readonly pouch: PouchDB.Database;
 
-  private disposed = false;
+  private _disposed = false;
 
   constructor(
     private readonly database: Database,
@@ -21,14 +21,18 @@ export class Collection {
     await this.close();
   }
 
+  get disposed(): boolean {
+    return this._disposed;
+  }
+
   async close(): Promise<boolean> {
     if (this.disposed) return false;
-    this.disposed = true;
+    this._disposed = true;
 
     try {
       await this.pouch.close();
     } catch (error) {
-      this.disposed = false;
+      this._disposed = false;
       throw error;
     }
 
@@ -37,12 +41,12 @@ export class Collection {
 
   async destroy(): Promise<boolean> {
     if (this.disposed) return false;
-    this.disposed = true;
+    this._disposed = true;
 
     try {
       await this.pouch.destroy();
     } catch (error) {
-      this.disposed = false;
+      this._disposed = false;
       throw error;
     }
 

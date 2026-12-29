@@ -1,6 +1,8 @@
 import { Collection } from "@collection";
 import { EnhancedMap } from "@utils/enhanced-map";
+import { DisposedError } from "@utils/errors";
 import { NormalizedNameSchema } from "@utils/naming";
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 
@@ -10,7 +12,7 @@ export class Database {
 
   private readonly collections = new EnhancedMap<string, Collection>();
 
-  private disposed = false;
+  private _disposed = false;
 
   constructor(name: string) {
     this.name = NormalizedNameSchema.parse(name);
@@ -26,9 +28,13 @@ export class Database {
     await this.close();
   }
 
+  get disposed(): boolean {
+    return this._disposed;
+  }
+
   async close(): Promise<void> {
     if (this.disposed) return;
-    this.disposed = true;
+    this._disposed = true;
 
     const collections = Array.from(this.collections.values());
 
@@ -44,15 +50,20 @@ export class Database {
 
   collection(name: string): Collection {
     if (this.disposed) {
-      throw new Error(`Database "${this.name}" has been disposed`);
+      throw new DisposedError(`Database "${this.name}" has been disposed`);
     }
 
     const normalized = NormalizedNameSchema.parse(name);
 
-    return this.collections.getOrInsertComputed(
+    const cached = this.collections.getOrInsertComputed(
       normalized,
       () => new Collection(this, normalized),
     );
+    if (cached.disposed) {
+      throw new DisposedError(`Collection "${name}" has been disposed`);
+    }
+
+    return cached;
   }
 
   async dropCollection(collection: Collection): Promise<boolean> {
