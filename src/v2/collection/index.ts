@@ -3,7 +3,13 @@ import { DisposedError } from "@utils/errors";
 import * as path from "node:path";
 import PouchDB from "pouchdb";
 import PouchDBFind from "pouchdb-find";
-import { DocumentSchema } from "./types";
+import {
+  DocumentArraySchema,
+  DocumentSchema,
+  type Document,
+  type DocumentArray,
+} from "./types";
+import assert from "node:assert";
 
 PouchDB.plugin(PouchDBFind);
 
@@ -41,6 +47,12 @@ export class Collection {
     return this.database.closeCollection(this);
   }
 
+  private ensureConnected(): void {
+    if (this.disposed) {
+      throw new DisposedError(`Collection "${this.name}" has been disposed`);
+    }
+  }
+
   async destroy(): Promise<boolean> {
     if (this.disposed) return false;
     this._disposed = true;
@@ -59,16 +71,38 @@ export class Collection {
     return this.database.dropCollection(this);
   }
 
-  async insert(data: Document): Promise<string> {
+  async insert(document: Document): Promise<string> {
     if (this.disposed) {
       throw new DisposedError(`Collection "${this.name}" has been disposed`);
     }
 
     const result = await this.pouch.put({
       _id: Bun.randomUUIDv7(),
-      ...DocumentSchema.parse(data),
+      ...DocumentSchema.parse(document),
     });
 
     return result.id;
+  }
+
+  async insertMany(documents: DocumentArray): Promise<Array<string>> {
+    this.ensureConnected();
+
+    if (!documents.length) return [];
+
+    const docs = DocumentArraySchema.parse(documents).map((doc) => ({
+      _id: Bun.randomUUIDv7(),
+      ...doc,
+    }));
+
+    const results = await this.pouch.bulkDocs(documents);
+
+    return results.map((result) => {
+      if ("error" in result) {
+        throw result;
+      }
+
+      assert(result.id, `Insert-Many "result.id" returned undefined`);
+      return result.id;
+    });
   }
 }
