@@ -80,9 +80,10 @@ export class Collection {
 
         return { lock, data: parsedData.data };
       } catch (error: unknown) {
-        this.locker.unlock(search, lock);
         console.log(error);
         throw error;
+      } finally {
+        this.locker.unlock(search, lock);
       }
     } else {
     }
@@ -98,10 +99,10 @@ export class Collection {
     const row = this.connection
       .query(
         `
-        INSERT INTO ${this.name} (_data)
-        VALUES (?)
-        RETURNING _id 
-    `,
+            INSERT INTO ${this.name} (_data)
+            VALUES (?)
+            RETURNING _id 
+        `,
       )
       .get(encoded);
 
