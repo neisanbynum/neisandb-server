@@ -7,6 +7,7 @@ import {
   LockTimeoutError,
 } from "./errors";
 import type { QueuedLock, RecordLock, RecordLockerOptions } from "./types";
+export type * from "./types";
 
 export class RecordLocker {
   private readonly locks = new EnhancedMap<number, RecordLock>();
@@ -41,7 +42,7 @@ export class RecordLocker {
   }
 
   [Symbol.dispose]() {
-    clearInterval(this.cleaner);
+    this.dispose();
   }
 
   private get expiration(): number {
@@ -51,10 +52,9 @@ export class RecordLocker {
   private advance(id: number): void {
     this.locks.delete(id);
 
-    const queue = this.queues.getOrInsertComputed(
-      id,
-      () => new Set<QueuedLock>(),
-    );
+    if (!this.queues.has(id)) return;
+
+    const queue = this.queues.get(id);
 
     for (const queued of queue) {
       queue.delete(queued);
@@ -145,9 +145,7 @@ export class RecordLocker {
 
     signal?.throwIfAborted();
 
-    const existing = this.locks.get(id);
-
-    if (existing && performance.now() >= existing.expires) {
+    if (this.locks.has(id) && performance.now() >= this.locks.get(id).expires) {
       this.advance(id);
     }
 
@@ -167,8 +165,6 @@ export class RecordLocker {
     if (queue.size >= this.maxQueueSize) {
       throw new LockQueueFullError(id);
     }
-
-    this.queues.set(id, queue);
 
     return new Promise<string>((resolve, reject) => {
       const cancel = (error: Error) => {
