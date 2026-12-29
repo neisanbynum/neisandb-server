@@ -1,41 +1,27 @@
 # Development
 FROM golang:1.26-bookworm AS development
-
 WORKDIR /app
 
-COPY go.mod go.sum ./
+COPY go.mod go.sum* ./
 RUN go mod download
 
-COPY . .
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
 
 EXPOSE 7400
-
-CMD ["go", "run", "./cmd/neisand"]
-
+CMD ["go", "run", "./cmd/neisandb"]
 
 # Build
 FROM development AS builder
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -o /out/neisandb ./cmd/neisandb
 
-RUN CGO_ENABLED=0 go build \
-    -trimpath \
-    -o /bin/neisand \
-    ./cmd/neisand
-
-
-# Runtime
+# Production
 FROM debian:bookworm-slim AS runtime
+RUN install -d -o 10001 -g 10001 /var/lib/neisandb
+COPY --from=builder /out/neisandb /usr/local/bin/neisandb
 
-RUN groupadd --system neisan \
-    && useradd --system --gid neisan neisan \
-    && mkdir -p /var/lib/neisan \
-    && chown neisan:neisan /var/lib/neisan
-
-COPY --from=builder /bin/neisandb /usr/local/bin/neisand
-
-USER neisan
-
-VOLUME ["/var/lib/neisan"]
-
+USER 10001:10001
+VOLUME ["/var/lib/neisandb"]
 EXPOSE 7400
-
-ENTRYPOINT ["neisandb"]
+ENTRYPOINT ["/usr/local/bin/neisandb"]
