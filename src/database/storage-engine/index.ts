@@ -52,14 +52,19 @@ export class StorageEngine {
     this.db.close();
   }
 
-  drop(collection: string) {
-    if (!this.collections.has(collection)) return;
+  dropCollection(collection: Collection): boolean {
+    if (
+      !this.collections.has(collection.name) ||
+      this.collections.get(collection.name) !== collection
+    ) {
+      return false;
+    }
 
-    const result = this.connection
-      .query(`DROP TABLE IF EXISTS ${collection}`)
-      .get();
-    this.collections.delete(collection);
+    this.connection.run(`DROP TABLE IF EXISTS ${collection}`);
 
-    return result;
+    collection[Symbol.dispose]();
+    this.collections.delete(collection.name);
+
+    return true;
   }
 }

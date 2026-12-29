@@ -95,8 +95,8 @@ export class Collection {
     }
   }
 
-  drop() {
-    return this.db.drop(this.name);
+  drop(): boolean {
+    return this.db.dropCollection(this);
   }
 
   async insert(record: Record<string, unknown>): Promise<number> {
