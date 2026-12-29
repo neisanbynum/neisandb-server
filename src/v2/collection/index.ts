@@ -1,15 +1,17 @@
 import type { Database } from "@engine";
 import { DisposedError } from "@utils/errors";
+import assert from "node:assert";
 import * as path from "node:path";
 import PouchDB from "pouchdb";
 import PouchDBFind from "pouchdb-find";
 import {
-  DocumentArraySchema,
-  DocumentSchema,
   type Document,
   type DocumentArray,
+  DocumentArraySchema,
+  DocumentSchema,
+  type InsertManyResult,
+  InsertManyResultSchema,
 } from "./types";
-import assert from "node:assert";
 
 PouchDB.plugin(PouchDBFind);
 
@@ -84,10 +86,10 @@ export class Collection {
     return result.id;
   }
 
-  async insertMany(documents: DocumentArray): Promise<Array<string>> {
+  async insertMany(documents: DocumentArray): Promise<InsertManyResult> {
     this.ensureConnected();
 
-    if (!documents.length) return [];
+    if (!documents.length) return { inserted: [], errors: [] };
 
     const docs = DocumentArraySchema.parse(documents).map((doc) => ({
       _id: Bun.randomUUIDv7(),
@@ -96,13 +98,22 @@ export class Collection {
 
     const results = await this.pouch.bulkDocs(documents);
 
-    return results.map((result) => {
-      if ("error" in result) {
-        throw result;
-      }
-
-      assert(result.id, `Insert-Many "result.id" returned undefined`);
-      return result.id;
-    });
+    return InsertManyResultSchema.parse(
+      results.reduce<InsertManyResult>(
+        (accum, curr, index) => {
+          if ("error" in curr) {
+            accum.errors.push({
+              index,
+              message: curr.message ?? "Document rejected by database",
+            });
+          } else {
+            assert(curr.id, `"insertMany" result "_id" returned as undefined`);
+            accum.inserted.push(curr.id);
+          }
+          return accum;
+        },
+        { inserted: [], errors: [] },
+      ),
+    );
   }
 }

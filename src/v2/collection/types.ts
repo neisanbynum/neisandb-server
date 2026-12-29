@@ -27,3 +27,20 @@ export const DocumentArraySchema = z.array(
   "Must be an array of documents",
 );
 export type DocumentArray = Array<Document>;
+
+export const InsertManyResultSchema = z.object({
+  inserted: z.array(
+    z.uuid(`Inserted "_id"s must be UUID`),
+    `Must return array of "inserted._id"s`,
+  ),
+  errors: z.array(
+    z.object(
+      {
+        index: z.int().nonnegative("Invalid errors array index"),
+        message: z.string().nonempty("Invalid insertMany error message"),
+      },
+      `Invalid "insertMany" error object`,
+    ),
+  ),
+});
+export type InsertManyResult = z.infer<typeof InsertManyResultSchema>;
