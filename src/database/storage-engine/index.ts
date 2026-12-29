@@ -44,6 +44,11 @@ export class StorageEngine {
   }
 
   close() {
+    for (const collection of this.collections.values()) {
+      collection[Symbol.dispose]();
+    }
+
+    this.collections.clear();
     this.db.close();
   }
 }

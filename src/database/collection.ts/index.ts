@@ -7,16 +7,19 @@ import type { AcquireReturn, Filter } from "./types";
 export type * from "./types";
 
 export const RowIDSchema = z
-  .number()
+  .int()
   .positive("Collection row _id must be positive");
 export const Uint8ArrayBufferSchema = z.custom<Uint8Array<ArrayBuffer>>(
   (val) => val instanceof Uint8Array && val.buffer instanceof ArrayBuffer,
   { message: "Expected a Uint8Array backed by an ArrayBuffer" },
 );
-
 export const CollectionRowSchema = z.object({
   _id: RowIDSchema,
   _data: Uint8ArrayBufferSchema,
+});
+
+export const InsertResultSchema = z.object({
+  _id: RowIDSchema,
 });
 
 export const DecodedRowDataSchema = z.record(z.string(), z.unknown());
@@ -33,12 +36,16 @@ export class Collection {
     this.db = db;
     this.locker = new RecordLocker(options);
 
-    const statement = this.connection.run(`
+    this.connection.run(`
         CREATE TABLE IF NOT EXISTS ${name} (
             _id INTEGER PRIMARY KEY AUTOINCREMENT,
             _data BLOB NOT NULL
         );
     `);
+  }
+
+  [Symbol.dispose]() {
+    this.locker.dispose();
   }
 
   get connection() {
@@ -80,10 +87,9 @@ export class Collection {
 
         return { lock, data: parsedData.data };
       } catch (error: unknown) {
+        this.locker.unlock(search, lock);
         console.log(error);
         throw error;
-      } finally {
-        this.locker.unlock(search, lock);
       }
     } else {
     }
@@ -106,11 +112,11 @@ export class Collection {
       )
       .get(encoded);
 
-    const parsedID = RowIDSchema.safeParse((row as any)._id);
-    if (!parsedID.success) {
+    const parsedResult = InsertResultSchema.safeParse(row);
+    if (!parsedResult.success) {
       throw new CorruptedRowError(this.name);
     }
 
-    return parsedID.data;
+    return parsedResult.data._id;
   }
 }
