@@ -37,7 +37,7 @@ export class Collection {
     this.locker = new RecordLocker(options);
 
     this.connection.run(`
-        CREATE TABLE IF NOT EXISTS ${name} (
+        CREATE TABLE IF NOT EXISTS "${name}" (
             _id INTEGER PRIMARY KEY AUTOINCREMENT,
             _data BLOB NOT NULL
         );
@@ -96,7 +96,7 @@ export class Collection {
   }
 
   async insert(record: Record<string, unknown>): Promise<number> {
-    const parsedData = await DecodedRowDataSchema.safeParseAsync(record);
+    const parsedData = DecodedRowDataSchema.safeParse(record);
     if (!parsedData.success) {
       throw new CorruptedDataError(this.name);
     }
@@ -105,7 +105,7 @@ export class Collection {
     const row = this.connection
       .query(
         `
-            INSERT INTO ${this.name} (_data)
+            INSERT INTO "${this.name}" (_data)
             VALUES (?)
             RETURNING _id 
         `,
@@ -118,5 +118,9 @@ export class Collection {
     }
 
     return parsedResult.data._id;
+  }
+
+  release(id: number, key: string): boolean {
+    return this.locker.unlock(id, key);
   }
 }
