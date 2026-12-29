@@ -14,15 +14,11 @@ export class LockError extends Error {
 
 export class RecordLocker {
   private locks = new EnhancedMap<number, RecordLock>();
-  private cleanup: NodeJS.Timeout;
+  private cleaner: NodeJS.Timeout;
 
   constructor() {
-    this.cleanup = setInterval(() => {
-      for (const [id, lock] of this.locks) {
-        if (performance.now() >= lock.expires) {
-          this.locks.delete(id);
-        }
-      }
+    this.cleaner = setInterval(() => {
+      this.cleanup();
     }, 1000 * 5);
   }
 
@@ -30,8 +26,16 @@ export class RecordLocker {
     return performance.now() + 10_000;
   }
 
+  cleanup() {
+    for (const [id, lock] of this.locks) {
+      if (performance.now() >= lock.expires) {
+        this.locks.delete(id);
+      }
+    }
+  }
+
   dispose() {
-    clearInterval(this.cleanup);
+    clearInterval(this.cleaner);
   }
 
   lock(id: number): string {
