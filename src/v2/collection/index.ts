@@ -5,10 +5,6 @@ import * as path from "node:path";
 import PouchDB from "pouchdb";
 import PouchDBFind from "pouchdb-find";
 import {
-  type Document,
-  type DocumentArray,
-  DocumentArraySchema,
-  DocumentSchema,
   type FindManyResult,
   FindManyResultSchema,
   type FindManySearch,
