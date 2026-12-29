@@ -66,7 +66,6 @@ export const FindOptionsSchema = z
     fields: z
       .array(DocumentKeySchema)
       .optional()
-      .default([])
       .transform((fields) =>
         fields ? [...new Set(["_id", "_rev", ...fields])] : fields,
       ),
