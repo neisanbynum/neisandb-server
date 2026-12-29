@@ -26,7 +26,7 @@ export class RecordLocker {
     }, 1000 * 5);
   }
 
-  get expiration(): number {
+  private get expiration(): number {
     return performance.now() + 10_000;
   }
 
@@ -44,7 +44,7 @@ export class RecordLocker {
     return key;
   }
 
-  authorized(id: number, key: string): boolean {
+  authorize(id: number, key: string): boolean {
     if (!this.locks.has(id)) return false;
 
     const lock = this.locks.get(id);
