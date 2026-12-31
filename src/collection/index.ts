@@ -164,6 +164,15 @@ export class Collection {
     });
   }
 
+  async delete(id: DocumentID, key: RecordLockKey): Promise<boolean> {
+    const _id = DocumentIDSchema.parse(id);
+    const lockKey = RecordLockKeySchema.parse(key);
+
+    return this.execute(() =>
+      this.locker.commit(_id, lockKey, (_rev) => this.pouch.remove(_id, _rev)),
+    );
+  }
+
   async destroy(): Promise<boolean> {
     return this.dispose(true);
   }
