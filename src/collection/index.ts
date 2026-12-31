@@ -1,4 +1,4 @@
-import type { Database } from "@engine";
+import type { Database } from "@engine/database";
 import { RecordLocker } from "@locking";
 import { LockTimeoutError } from "@locking/errors";
 import { type RecordLockKey, RecordLockKeySchema } from "@locking/types";

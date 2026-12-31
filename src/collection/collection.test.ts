@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ZodError } from "zod/v4";
 import type { Collection } from "@collection";
 import { DocumentIDSchema } from "@collection/types";
-import { Database } from "@engine";
+import { Database } from "@engine/database";
 import { LockError, LockTimeoutError } from "@locking/errors";
 import { DisposedError } from "@utils/errors";
 

@@ -1,29 +1,13 @@
-import { Collection } from "@collection";
+import { Database } from "./database";
 import { EnhancedMap } from "@utils/enhanced-map";
 import { DisposedError } from "@utils/errors";
 import { NormalizedNameSchema } from "@utils/naming";
 
-import * as fs from "node:fs";
-import * as path from "node:path";
+export class DatabaseManager {
+  private readonly databases = new EnhancedMap<string, Database>();
 
-export class Database {
-  readonly name: string;
-  readonly directory: string;
   private shutdown?: Promise<void>;
-
-  private readonly collections = new EnhancedMap<string, Collection>();
-
   private _disposed = false;
-
-  constructor(name: string) {
-    this.name = NormalizedNameSchema.parse(name);
-
-    this.directory = path.resolve(
-      process.env.NEISANDB_DATA_DIR ?? "./data",
-      this.name,
-    );
-    fs.mkdirSync(this.directory, { recursive: true });
-  }
 
   async [Symbol.asyncDispose](): Promise<void> {
     await this.close();
@@ -33,6 +17,25 @@ export class Database {
     return this._disposed;
   }
 
+  database(name: string): Database {
+    if (this.disposed) {
+      throw new DisposedError("Database manager has been disposed");
+    }
+
+    const normalized = NormalizedNameSchema.parse(name);
+
+    const cached = this.databases.getOrInsertComputed(
+      normalized,
+      () => new Database(normalized),
+    );
+
+    if (cached.disposed) {
+      throw new DisposedError(`Database "${name}" has been disposed`);
+    }
+
+    return cached;
+  }
+
   async close(): Promise<void> {
     if (this.shutdown) return this.shutdown;
     if (this.disposed) return;
@@ -40,10 +43,10 @@ export class Database {
     this._disposed = true;
 
     this.shutdown = (async () => {
-      const collections = Array.from(this.collections.values());
+      const databases = Array.from(this.databases.values());
 
       const results = await Promise.allSettled(
-        collections.map((collection) => collection.close()),
+        databases.map((database) => database.close()),
       );
 
       const errors = results
@@ -52,12 +55,10 @@ export class Database {
 
       if (errors.length) {
         this._disposed = false;
-
-        throw new AggregateError(
-          errors,
-          `Failed to close database "${this.name}"`,
-        );
+        throw new AggregateError(errors, "Failed to close databases");
       }
+
+      this.databases.clear();
     })();
 
     try {
@@ -65,39 +66,5 @@ export class Database {
     } finally {
       this.shutdown = undefined;
     }
-  }
-
-  closeCollection(collection: Collection): boolean {
-    if (!this.collections.has(collection.name)) return false;
-    if (this.collections.get(collection.name) !== collection) return false;
-
-    return this.collections.delete(collection.name);
-  }
-
-  collection(name: string): Collection {
-    if (this.disposed) {
-      throw new DisposedError(`Database "${this.name}" has been disposed`);
-    }
-
-    const normalized = NormalizedNameSchema.parse(name);
-
-    const cached = this.collections.getOrInsertComputed(
-      normalized,
-      () => new Collection(this, normalized),
-    );
-    if (cached.disposed) {
-      throw new DisposedError(`Collection "${name}" has been disposed`);
-    }
-
-    return cached;
-  }
-
-  async dropCollection(collection: Collection): Promise<boolean> {
-    if (!this.collections.has(collection.name)) return false;
-
-    const coll = this.collections.get(collection.name);
-    if (coll !== collection) return false;
-
-    return coll.destroy();
   }
 }
