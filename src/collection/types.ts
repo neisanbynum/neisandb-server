@@ -229,6 +229,37 @@ export const InsertManyResultSchema = z.object({
 export type InsertManyResult = z.infer<typeof InsertManyResultSchema>;
 
 // Update Operation
+export const UpdatePathSchema = z
+  .string()
+  .nonempty()
+  .refine(
+    (path) => !path.startsWith("_"),
+    "Cannot modify reserved document properties",
+  )
+  .refine(
+    (path) =>
+      path
+        .split(".")
+        .every(
+          (key) =>
+            key.length > 0 &&
+            !["__proto__", "constructor", "prototype"].includes(key),
+        ),
+    "Invalid document property path",
+  );
+
+export const UpdateDataSchema = z
+  .strictObject({
+    $set: z.record(UpdatePathSchema, z.json()).optional(),
+    $unset: z.array(UpdatePathSchema).optional(),
+  })
+  .refine(
+    (data) =>
+      Object.keys(data.$set ?? {}).length > 0 || (data.$unset?.length ?? 0) > 0,
+    "At least one update operation is required",
+  );
+export type UpdateData = z.input<typeof UpdateDataSchema>;
+
 export const UpdateResultSchema = z
   .object({
     _id: DocumentIDSchema,

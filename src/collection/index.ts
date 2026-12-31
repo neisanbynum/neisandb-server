@@ -12,6 +12,7 @@ import {
   type CollectionOptions,
   type DocumentID,
   DocumentIDSchema,
+  DocumentSchema,
   type FindManyResult,
   FindManyResultSchema,
   type FindManySearch,
@@ -28,8 +29,12 @@ import {
   InsertManyDataSchema,
   type InsertManyResult,
   InsertManyResultSchema,
+  type UpdateData,
+  UpdateDataSchema,
   type UpdateResult,
+  UpdateResultSchema,
 } from "./types";
+import { applyUpdate } from "./utils";
 
 PouchDB.plugin(PouchDBFind);
 
@@ -338,10 +343,34 @@ export class Collection {
   async update(
     id: DocumentID,
     key: RecordLockKey,
-    update: InsertData,
+    update: UpdateData,
   ): Promise<UpdateResult | null> {
     const _id = DocumentIDSchema.parse(id);
     const lockKey = RecordLockKeySchema.parse(key);
-    const data = InsertDataSchema.parse(update);
+    const data = UpdateDataSchema.parse(update);
+
+    return this.execute(async () => {
+      let result: UpdateResult | null = null;
+
+      const committed = await this.locker.commit(_id, lockKey, async (_rev) => {
+        const current = await this.pouch.get(_id, {
+          rev: _rev,
+        });
+
+        const document = UpdateResultSchema.parse(
+          applyUpdate(DocumentSchema.parse(current), data),
+        );
+
+        await this.pouch.put({
+          ...document,
+          _id,
+          _rev,
+        });
+
+        result = document;
+      });
+
+      return committed ? result : null;
+    });
   }
 }
