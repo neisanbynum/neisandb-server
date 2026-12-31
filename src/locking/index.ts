@@ -83,6 +83,8 @@ export class RecordLocker {
 
     const lock = this.locks.get(id);
 
+    if (lock.writing) return false;
+
     if (performance.now() >= lock.expires) {
       this.advance(id);
       return false;
@@ -93,6 +95,31 @@ export class RecordLocker {
     lock.expires = this.expiration;
 
     return true;
+  }
+
+  async commit(
+    id: DocumentID,
+    key: string,
+    write: (rev: string) => Promise<unknown>,
+  ): Promise<boolean> {
+    const rev = this.revision(id, key);
+
+    if (rev === null) return false;
+
+    const lock = this.locks.get(id);
+
+    lock.writing = true;
+    clearTimeout(lock.timer);
+
+    try {
+      await write(rev);
+
+      return true;
+    } finally {
+      if (!this.disposed) {
+        this.advance(id);
+      }
+    }
   }
 
   dispose(): void {
@@ -143,7 +170,11 @@ export class RecordLocker {
 
     signal?.throwIfAborted();
 
-    if (this.locks.has(id) && performance.now() >= this.locks.get(id).expires) {
+    if (
+      this.locks.has(id) &&
+      !this.locks.get(id).writing &&
+      performance.now() >= this.locks.get(id).expires
+    ) {
       this.advance(id);
     }
 
@@ -228,7 +259,7 @@ export class RecordLocker {
 
       const lock = this.locks.get(id);
 
-      if (lock.key !== key) return;
+      if (lock.writing || lock.key !== key) return;
 
       const remaining = lock.expires - performance.now();
 

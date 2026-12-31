@@ -8,6 +8,7 @@ export interface RecordLock {
   _rev: string | null;
   expires: number;
   timer: ReturnType<typeof setTimeout>;
+  writing?: boolean;
 }
 
 export interface QueuedLock {

@@ -273,4 +273,24 @@ export class Collection {
       RecordLockKeySchema.parse(key),
     );
   }
+
+  async replace(
+    id: DocumentID,
+    key: RecordLockKey,
+    document: InsertData,
+  ): Promise<boolean> {
+    this.ensureConnected();
+
+    const _id = DocumentIDSchema.parse(id);
+    const lockKey = RecordLockKeySchema.parse(key);
+    const data = InsertDataSchema.parse(document);
+
+    return this.locker.commit(_id, lockKey, (_rev) =>
+      this.pouch.put({
+        ...data,
+        _id,
+        _rev,
+      }),
+    );
+  }
 }
