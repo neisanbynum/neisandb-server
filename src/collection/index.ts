@@ -190,7 +190,9 @@ export class Collection {
   async deleteIndex(
     index: DeleteIndexOptions,
   ): Promise<PouchDB.Find.DeleteIndexResponse<{}>> {
-    return this.pouch.deleteIndex(DeleteIndexOptionSchema.parse(index));
+    return this.execute(() =>
+      this.pouch.deleteIndex(DeleteIndexOptionSchema.parse(index)),
+    );
   }
 
   async destroy(): Promise<boolean> {
