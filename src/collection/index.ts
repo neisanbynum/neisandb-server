@@ -1,5 +1,6 @@
 import type { Database } from "@engine";
 import { RecordLocker } from "@locking";
+import { LockTimeoutError } from "@locking/errors";
 import { DisposedError } from "@utils/errors";
 import assert from "node:assert";
 import * as path from "node:path";
@@ -55,7 +56,72 @@ export class Collection {
     return this._disposed;
   }
 
-  async acquire(): Promise<AcquireReturn> {}
+  async acquire(
+    search: FindOneSearch,
+    timeout?: number,
+    signal?: AbortSignal,
+  ): Promise<AcquireReturn | null> {
+    this.ensureConnected();
+
+    const selector = FindOneSearchSchema.parse(search);
+    const deadline = performance.now() + (timeout ?? 30_000);
+
+    while (true) {
+      this.ensureConnected();
+      signal?.throwIfAborted();
+
+      const id =
+        typeof selector === "string"
+          ? selector
+          : (await this.findOne(selector, { fields: ["_id"] }))?._id;
+
+      if (!id) return null;
+
+      this.ensureConnected();
+
+      const remaining = Math.ceil(deadline - performance.now());
+
+      if (remaining <= 0 && timeout !== 0) {
+        throw new LockTimeoutError(id);
+      }
+
+      const key = await this.locker.lock(id, Math.max(0, remaining), signal);
+
+      let acquired = false;
+
+      try {
+        signal?.throwIfAborted();
+
+        const result = await this.findOne(
+          typeof selector === "string" ? id : { ...selector, _id: id },
+        );
+
+        this.ensureConnected();
+        signal?.throwIfAborted();
+
+        if (!result) {
+          if (typeof selector === "string") return null;
+          if (timeout === 0) return null;
+
+          continue;
+        }
+
+        const { _rev, ...document } = result;
+
+        if (!this.locker.setRevision(id, key, _rev)) {
+          throw new LockTimeoutError(id);
+        }
+
+        acquired = true;
+
+        return { key, document };
+      } finally {
+        if (!acquired) {
+          this.locker.unlock(id, key);
+        }
+      }
+    }
+  }
 
   async close(): Promise<boolean> {
     if (this.disposed) return false;

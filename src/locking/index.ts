@@ -21,7 +21,7 @@ export class RecordLocker {
   private readonly queues = new EnhancedMap<DocumentID, Set<QueuedLock>>();
 
   private readonly duration: number;
-  private readonly timeout: number;
+  readonly timeout: number;
   private readonly maxQueueSize: number;
 
   private _disposed = false;
