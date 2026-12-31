@@ -12,6 +12,7 @@ import {
   type CollectionOptions,
   type CreateIndexOptions,
   CreateIndexOptionSchema,
+  type DeleteIndexOptions,
   type DocumentID,
   DocumentIDSchema,
   DocumentSchema,
@@ -185,8 +186,10 @@ export class Collection {
     );
   }
 
-  async deleteIndexes() {
-    return this.pouch.deleteIndex();
+  async deleteIndexes(
+    index: DeleteIndexOptions,
+  ): Promise<PouchDB.Find.DeleteIndexResponse<{}>> {
+    return this.pouch.deleteIndex(index);
   }
 
   async destroy(): Promise<boolean> {

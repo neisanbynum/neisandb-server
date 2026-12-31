@@ -200,6 +200,13 @@ export const CreateIndexOptionSchema = z.object({
 });
 export type CreateIndexOptions = z.input<typeof CreateIndexOptionSchema>;
 
+export const DeleteIndexOptionSchema = z.object({
+  name: z.string().nonempty(),
+  ddoc: z.string().nonempty(),
+  type: z.enum(["json"]).default("json"),
+});
+export type DeleteIndexOptions = z.input<typeof DeleteIndexOptionSchema>;
+
 // Insert Operation
 export const InsertDataSchema = DocumentSchema.refine(
   (doc) => !("_rev" in doc),
