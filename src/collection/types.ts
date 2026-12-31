@@ -257,7 +257,22 @@ export const UpdateDataSchema = z
     (data) =>
       Object.keys(data.$set ?? {}).length > 0 || (data.$unset?.length ?? 0) > 0,
     "At least one update operation is required",
-  );
+  )
+  .refine((data) => {
+    const paths = [...Object.keys(data.$set ?? {}), ...(data.$unset ?? [])];
+
+    const seen = new Set(paths);
+
+    if (seen.size !== paths.length) return false;
+
+    return paths.every((path) => {
+      for (let i = path.indexOf("."); i !== -1; i = path.indexOf(".", i + 1)) {
+        if (seen.has(path.slice(0, i))) return false;
+      }
+
+      return true;
+    });
+  }, "Conflicting update paths");
 export type UpdateData = z.input<typeof UpdateDataSchema>;
 
 export const UpdateResultSchema = z
