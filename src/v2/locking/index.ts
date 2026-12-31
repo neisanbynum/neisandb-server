@@ -20,8 +20,6 @@ export class RecordLocker {
 
   private readonly queues = new EnhancedMap<DocumentID, Set<QueuedLock>>();
 
-  private readonly cleaner: ReturnType<typeof setInterval>;
-
   private readonly duration: number;
   private readonly timeout: number;
   private readonly maxQueueSize: number;
@@ -34,8 +32,6 @@ export class RecordLocker {
     this.duration = opts.duration;
     this.timeout = opts.timeout;
     this.maxQueueSize = opts.maxQueueSize;
-
-    this.cleaner = setInterval(() => this.cleanup(), 1_000);
   }
 
   [Symbol.dispose]() {
@@ -51,7 +47,10 @@ export class RecordLocker {
   }
 
   private advance(id: DocumentID): void {
-    this.locks.delete(id);
+    if (this.locks.has(id)) {
+      clearTimeout(this.locks.get(id).timer);
+      this.locks.delete(id);
+    }
 
     if (!this.queues.has(id)) return;
 
@@ -111,7 +110,9 @@ export class RecordLocker {
 
     this._disposed = true;
 
-    clearInterval(this.cleaner);
+    for (const lock of this.locks.values()) {
+      clearTimeout(lock.timer);
+    }
 
     for (const queue of this.queues.values()) {
       for (const queued of queue) {
@@ -131,6 +132,7 @@ export class RecordLocker {
       key,
       _rev: null,
       expires: this.expiration,
+      timer: this.scheduleExpiration(id, key, this.duration),
     });
 
     return key;
@@ -217,17 +219,36 @@ export class RecordLocker {
   }
 
   renew(id: DocumentID, key: string): boolean {
-    if (!this.authorize(id, key)) return false;
-
-    this.locks.get(id).expires = this.expiration;
-
-    return true;
+    return this.authorize(id, key);
   }
 
   revision(id: DocumentID, key: string): string | null {
     if (!this.authorize(id, key)) return null;
 
     return this.locks.get(id)._rev;
+  }
+
+  private scheduleExpiration(
+    id: DocumentID,
+    key: string,
+    delay: number,
+  ): ReturnType<typeof setTimeout> {
+    return setTimeout(() => {
+      if (this.disposed || !this.locks.has(id)) return;
+
+      const lock = this.locks.get(id);
+
+      if (lock.key !== key) return;
+
+      const remaining = lock.expires - performance.now();
+
+      if (remaining > 0) {
+        lock.timer = this.scheduleExpiration(id, key, remaining);
+        return;
+      }
+
+      this.advance(id);
+    }, Math.ceil(delay));
   }
 
   setRevision(id: DocumentID, key: string, _rev: string): boolean {

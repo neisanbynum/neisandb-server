@@ -4,6 +4,7 @@ export interface RecordLock {
   key: string;
   _rev: string | null;
   expires: number;
+  timer: ReturnType<typeof setTimeout>;
 }
 
 export interface QueuedLock {
