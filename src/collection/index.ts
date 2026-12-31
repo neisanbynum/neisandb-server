@@ -143,7 +143,7 @@ export class Collection {
     return this.dispose(false);
   }
 
-  createIndex(
+  async createIndex(
     index: CreateIndexOptions,
   ): Promise<PouchDB.Find.CreateIndexResponse<{}>> {
     return this.pouch.createIndex({ index });
@@ -178,6 +178,10 @@ export class Collection {
     return this.execute(() =>
       this.locker.commit(_id, lockKey, (_rev) => this.pouch.remove(_id, _rev)),
     );
+  }
+
+  async deleteIndexes() {
+    return this.pouch.deleteIndex();
   }
 
   async destroy(): Promise<boolean> {
@@ -276,6 +280,10 @@ export class Collection {
 
       return !doc ? null : FindOneResultSchema.parse(doc);
     });
+  }
+
+  async getIndexes(): Promise<PouchDB.Find.GetIndexesResponse<{}>> {
+    return this.pouch.getIndexes();
   }
 
   async insert(document: InsertData): Promise<string> {
