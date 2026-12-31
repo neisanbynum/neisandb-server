@@ -65,6 +65,14 @@ export class Collection {
     }
   }
 
+  async count(search: FindManySearch): Promise<number> {
+    this.ensureConnected();
+
+    const selector = FindManySearchSchema.parse(search);
+
+    return (await this.pouch.find({ selector, fields: ["_id"] })).docs.length;
+  }
+
   async destroy(): Promise<boolean> {
     if (this.disposed) return false;
     this._disposed = true;
@@ -121,9 +129,7 @@ export class Collection {
   }
 
   async insert(document: InsertData): Promise<string> {
-    if (this.disposed) {
-      throw new DisposedError(`Collection "${this.name}" has been disposed`);
-    }
+    this.ensureConnected();
 
     const result = await this.pouch.put({
       _id: Bun.randomUUIDv7(),
