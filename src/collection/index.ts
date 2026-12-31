@@ -1,6 +1,7 @@
 import type { Database } from "@engine";
 import { RecordLocker } from "@locking";
 import { LockTimeoutError } from "@locking/errors";
+import { type RecordLockKey, RecordLockKeySchema } from "@locking/types";
 import { DisposedError } from "@utils/errors";
 import assert from "node:assert";
 import * as path from "node:path";
@@ -9,6 +10,8 @@ import PouchDBFind from "pouchdb-find";
 import {
   type AcquireReturn,
   type CollectionOptions,
+  type DocumentID,
+  DocumentIDSchema,
   type FindManyResult,
   FindManyResultSchema,
   type FindManySearch,
@@ -259,6 +262,15 @@ export class Collection {
         },
         { inserted: [], errors: [] },
       ),
+    );
+  }
+
+  release(id: DocumentID, key: RecordLockKey): boolean {
+    this.ensureConnected();
+
+    return this.locker.unlock(
+      DocumentIDSchema.parse(id),
+      RecordLockKeySchema.parse(key),
     );
   }
 }
