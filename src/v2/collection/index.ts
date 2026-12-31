@@ -70,7 +70,13 @@ export class Collection {
 
     const selector = FindManySearchSchema.parse(search);
 
-    return (await this.pouch.find({ selector, fields: ["_id"] })).docs.length;
+    return (
+      await this.pouch.find({
+        selector,
+        fields: ["_id"],
+        limit: Number.MAX_SAFE_INTEGER,
+      })
+    ).docs.length;
   }
 
   async destroy(): Promise<boolean> {
