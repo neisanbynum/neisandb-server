@@ -2,8 +2,10 @@ import * as z from "zod/v4";
 
 export interface RecordLock {
   key: string;
-  _rev: string;
+  _rev?: string;
   expires: number;
+  timer: ReturnType<typeof setTimeout>;
+  writing: boolean;
 }
 
 export interface QueuedLock {
