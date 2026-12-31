@@ -35,6 +35,7 @@ PouchDB.plugin(PouchDBFind);
 export class Collection {
   private readonly pouch: PouchDB.Database;
   private readonly locker: RecordLocker;
+  private readonly pending = new Set<Promise<unknown>>();
 
   private _disposed = false;
 
@@ -132,9 +133,12 @@ export class Collection {
 
   async close(): Promise<boolean> {
     if (this.disposed) return false;
+
     this._disposed = true;
 
     try {
+      await Promise.allSettled(this.pending);
+
       await this.pouch.close();
     } catch (error) {
       this._disposed = false;
@@ -157,20 +161,25 @@ export class Collection {
 
     const selector = FindManySearchSchema.parse(search);
 
-    return (
-      await this.pouch.find({
-        selector,
-        fields: ["_id"],
-        limit: Number.MAX_SAFE_INTEGER,
-      })
-    ).docs.length;
+    return this.execute(async () => {
+      return (
+        await this.pouch.find({
+          selector,
+          fields: ["_id"],
+          limit: Number.MAX_SAFE_INTEGER,
+        })
+      ).docs.length;
+    });
   }
 
   async destroy(): Promise<boolean> {
     if (this.disposed) return false;
+
     this._disposed = true;
 
     try {
+      await Promise.allSettled(this.pending);
+
       await this.pouch.destroy();
     } catch (error) {
       this._disposed = false;
@@ -186,6 +195,20 @@ export class Collection {
     return this.database.dropCollection(this);
   }
 
+  private async execute<T>(operation: () => Promise<T>): Promise<T> {
+    this.ensureConnected();
+
+    const pending = operation();
+
+    this.pending.add(pending);
+
+    try {
+      return await pending;
+    } finally {
+      this.pending.delete(pending);
+    }
+  }
+
   async find(
     search: FindManySearch,
     options?: FindOptions,
@@ -194,12 +217,14 @@ export class Collection {
 
     const opts = FindOptionsSchema.parse(options);
 
-    const result = await this.pouch.find({
-      selector: FindManySearchSchema.parse(search),
-      ...opts,
-    });
+    return this.execute(async () => {
+      const result = await this.pouch.find({
+        selector: FindManySearchSchema.parse(search),
+        ...opts,
+      });
 
-    return FindManyResultSchema.parse(result.docs);
+      return FindManyResultSchema.parse(result.docs);
+    });
   }
 
   async findOne(
@@ -208,28 +233,31 @@ export class Collection {
   ): Promise<FindOneResult | null> {
     this.ensureConnected();
 
+    const selector = FindOneSearchSchema.parse(search);
     const opts = FindOptionsSchema.parse(options);
 
-    const selector = FindOneSearchSchema.parse(search);
+    return this.execute(async () => {
+      const results = await this.pouch.find({
+        selector: typeof selector === "string" ? { _id: selector } : selector,
+        ...opts,
+        limit: 1,
+      });
 
-    const results = await this.pouch.find({
-      selector: typeof selector === "string" ? { _id: selector } : selector,
-      ...opts,
-      limit: 1,
+      const doc = results.docs.at(0);
+
+      return !doc ? null : FindOneResultSchema.parse(doc);
     });
-
-    const doc = results.docs.at(0);
-
-    return !doc ? null : FindOneResultSchema.parse(doc);
   }
 
   async insert(document: InsertData): Promise<string> {
-    this.ensureConnected();
+    const data = InsertDataSchema.parse(document);
 
-    const result = await this.pouch.put({
-      _id: Bun.randomUUIDv7(),
-      ...InsertDataSchema.parse(document),
-    });
+    const result = await this.execute(() =>
+      this.pouch.put({
+        _id: Bun.randomUUIDv7(),
+        ...data,
+      }),
+    );
 
     return result.id;
   }
@@ -244,25 +272,30 @@ export class Collection {
 
     if (!docs.length) return { inserted: [], errors: [] };
 
-    const results = await this.pouch.bulkDocs(docs);
+    return this.execute(async () => {
+      const results = await this.pouch.bulkDocs(docs);
 
-    return InsertManyResultSchema.parse(
-      results.reduce<InsertManyResult>(
-        (accum, curr, index) => {
-          if ("error" in curr) {
-            accum.errors.push({
-              index,
-              message: curr.message ?? "Document rejected by database",
-            });
-          } else {
-            assert(curr.id, `"insertMany" result "_id" returned as undefined`);
-            accum.inserted.push(curr.id);
-          }
-          return accum;
-        },
-        { inserted: [], errors: [] },
-      ),
-    );
+      return InsertManyResultSchema.parse(
+        results.reduce<InsertManyResult>(
+          (accum, curr, index) => {
+            if ("error" in curr) {
+              accum.errors.push({
+                index,
+                message: curr.message ?? "Document rejected by database",
+              });
+            } else {
+              assert(
+                curr.id,
+                `"insertMany" result "_id" returned as undefined`,
+              );
+              accum.inserted.push(curr.id);
+            }
+            return accum;
+          },
+          { inserted: [], errors: [] },
+        ),
+      );
+    });
   }
 
   release(id: DocumentID, key: RecordLockKey): boolean {
@@ -279,18 +312,18 @@ export class Collection {
     key: RecordLockKey,
     document: InsertData,
   ): Promise<boolean> {
-    this.ensureConnected();
-
     const _id = DocumentIDSchema.parse(id);
     const lockKey = RecordLockKeySchema.parse(key);
     const data = InsertDataSchema.parse(document);
 
-    return this.locker.commit(_id, lockKey, (_rev) =>
-      this.pouch.put({
-        ...data,
-        _id,
-        _rev,
-      }),
+    return this.execute(() =>
+      this.locker.commit(_id, lockKey, (_rev) =>
+        this.pouch.put({
+          ...data,
+          _id,
+          _rev,
+        }),
+      ),
     );
   }
 }
