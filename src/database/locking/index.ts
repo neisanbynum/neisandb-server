@@ -19,7 +19,7 @@ export class RecordLocker {
   private readonly timeout: number;
   private readonly maxQueueSize: number;
 
-  private disposed = false;
+  private _disposed = false;
 
   constructor(options: RecordLockerOptions = {}) {
     this.duration = options.duration ?? 10_000;
