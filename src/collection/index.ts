@@ -1,5 +1,5 @@
 import type { Database } from "@engine";
-import { DisposedError } from "../utils/errors";
+import { DisposedError } from "@utils/errors";
 import assert from "node:assert";
 import * as path from "node:path";
 import PouchDB from "pouchdb";

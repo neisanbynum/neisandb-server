@@ -1,5 +1,5 @@
-import type { DocumentID } from "../collection/types";
-import { EnhancedMap } from "../utils/enhanced-map";
+import type { DocumentID } from "@collection/types";
+import { EnhancedMap } from "@utils/enhanced-map";
 import {
   DisposedLockerError,
   LockError,
