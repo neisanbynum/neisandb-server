@@ -95,16 +95,6 @@ export class RecordLocker {
     return true;
   }
 
-  private cleanup(): void {
-    const now = performance.now();
-
-    for (const [id, lock] of this.locks) {
-      if (now >= lock.expires) {
-        this.advance(id);
-      }
-    }
-  }
-
   dispose(): void {
     if (this.disposed) return;
 
