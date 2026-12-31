@@ -9,17 +9,17 @@
     "allowJs": true,
     "types": ["bun"],
     "paths": {
-      "@app/*": ["./src/v2/index.ts"],
-      "@collection": ["./src/v2/collection/index.ts"],
-      "@collection/*": ["./src/v2/collection/*.ts"],
-      "@endpoint": ["./src/v2/endpoint/index.ts"],
-      "@endpoint/*": ["./src/v2/endpoint/*.ts"],
-      "@engine": ["./src/v2/engine/index.ts"],
-      "@engine/*": ["./src/v2/engine/*.ts"],
-      "@locking": ["./src/v2/locking/index.ts"],
-      "@locking/*": ["./src/v2/locking/*.ts"],
-      "@utils": ["./src/v2/utils/index.ts"],
-      "@utils/*": ["./src/v2/utils/*.ts"]
+      "@app/*": ["./src/index.ts"],
+      "@collection": ["./src/collection/index.ts"],
+      "@collection/*": ["./src/collection/*.ts"],
+      "@endpoint": ["./src/endpoint/index.ts"],
+      "@endpoint/*": ["./src/endpoint/*.ts"],
+      "@engine": ["./src/engine/index.ts"],
+      "@engine/*": ["./src/engine/*.ts"],
+      "@locking": ["./src/locking/index.ts"],
+      "@locking/*": ["./src/locking/*.ts"],
+      "@utils": ["./src/utils/index.ts"],
+      "@utils/*": ["./src/utils/*.ts"]
     },
 
     // Bundler mode

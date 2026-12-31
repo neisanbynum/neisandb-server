@@ -1,4 +1,4 @@
-import type { DocumentID } from "@collection/types";
+import type { DocumentID } from "../collection/types";
 
 export class LockError extends Error {
   constructor(id: DocumentID) {

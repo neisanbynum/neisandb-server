@@ -1,7 +1,7 @@
-import { Collection } from "@collection";
-import { EnhancedMap } from "@utils/enhanced-map";
-import { DisposedError } from "@utils/errors";
-import { NormalizedNameSchema } from "@utils/naming";
+import { Collection } from "../../collection";
+import { EnhancedMap } from "../utils/enhanced-map";
+import { DisposedError } from "../utils/errors";
+import { NormalizedNameSchema } from "../utils/naming";
 
 import * as fs from "node:fs";
 import * as path from "node:path";
