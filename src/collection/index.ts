@@ -133,7 +133,7 @@ export class Collection {
   }
 
   async close(): Promise<boolean> {
-    return this.dispose(true);
+    return this.dispose(false);
   }
 
   private ensureConnected(): void {
@@ -159,7 +159,7 @@ export class Collection {
   }
 
   async destroy(): Promise<boolean> {
-    return this.dispose(false);
+    return this.dispose(true);
   }
 
   private async dispose(destroy: boolean): Promise<boolean> {
