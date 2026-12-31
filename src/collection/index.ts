@@ -28,6 +28,7 @@ import {
   InsertManyDataSchema,
   type InsertManyResult,
   InsertManyResultSchema,
+  type UpdateResult,
 } from "./types";
 
 PouchDB.plugin(PouchDBFind);
@@ -332,5 +333,15 @@ export class Collection {
         }),
       ),
     );
+  }
+
+  async update(
+    id: DocumentID,
+    key: RecordLockKey,
+    update: InsertData,
+  ): Promise<UpdateResult | null> {
+    const _id = DocumentIDSchema.parse(id);
+    const lockKey = RecordLockKeySchema.parse(key);
+    const data = InsertDataSchema.parse(update);
   }
 }

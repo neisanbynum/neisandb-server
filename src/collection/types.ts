@@ -227,3 +227,15 @@ export const InsertManyResultSchema = z.object({
   ),
 });
 export type InsertManyResult = z.infer<typeof InsertManyResultSchema>;
+
+// Update Operation
+export const UpdateResultSchema = z
+  .object({
+    _id: DocumentIDSchema,
+  })
+  .catchall(z.json())
+  .transform((doc) => {
+    if ("_rev" in doc) delete doc._rev;
+    return doc;
+  });
+export type UpdateResult = z.infer<typeof UpdateResultSchema>;
