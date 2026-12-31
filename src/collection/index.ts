@@ -64,7 +64,7 @@ export class Collection {
     this.ensureConnected();
 
     const selector = FindOneSearchSchema.parse(search);
-    const deadline = performance.now() + (timeout ?? 30_000);
+    const deadline = performance.now() + (timeout ?? this.locker.timeout);
 
     while (true) {
       this.ensureConnected();
@@ -98,6 +98,10 @@ export class Collection {
 
         this.ensureConnected();
         signal?.throwIfAborted();
+
+        if (timeout !== 0 && performance.now() >= deadline) {
+          throw new LockTimeoutError(id);
+        }
 
         if (!result) {
           if (typeof selector === "string") return null;
@@ -134,6 +138,8 @@ export class Collection {
       throw error;
     }
 
+    this.locker.dispose();
+
     return this.database.closeCollection(this);
   }
 
@@ -167,6 +173,8 @@ export class Collection {
       this._disposed = false;
       throw error;
     }
+
+    this.locker.dispose();
 
     return this.database.closeCollection(this);
   }
