@@ -187,6 +187,19 @@ export type FindOneResult = z.infer<typeof FindOneResultSchema>;
 export const FindManyResultSchema = z.array(FindOneResultSchema);
 export type FindManyResult = z.infer<typeof FindManyResultSchema>;
 
+// Index Operation
+export const CreateIndexOptionSchema = z.object({
+  fields: z
+    .array(z.string().nonempty())
+    .min(1)
+    .transform((fields) => new Set(fields).values()),
+  name: z.string().nonempty().optional(),
+  ddoc: z.string().nonempty().optional(),
+  type: z.enum(["json"]).default("json"),
+  partial_filter_selector: FindOperatorSchema.optional(),
+});
+export type CreateIndexOptions = z.input<typeof CreateIndexOptionSchema>;
+
 // Insert Operation
 export const InsertDataSchema = DocumentSchema.refine(
   (doc) => !("_rev" in doc),

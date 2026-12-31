@@ -10,6 +10,7 @@ import PouchDBFind from "pouchdb-find";
 import {
   type AcquireReturn,
   type CollectionOptions,
+  type CreateIndexOptions,
   type DocumentID,
   DocumentIDSchema,
   DocumentSchema,
@@ -140,6 +141,12 @@ export class Collection {
 
   async close(): Promise<boolean> {
     return this.dispose(false);
+  }
+
+  createIndex(
+    index: CreateIndexOptions,
+  ): Promise<PouchDB.Find.CreateIndexResponse<{}>> {
+    return this.pouch.createIndex({ index });
   }
 
   private ensureConnected(): void {
