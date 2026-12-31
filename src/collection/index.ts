@@ -1,10 +1,12 @@
 import type { Database } from "@engine";
+import { RecordLocker } from "@locking";
 import { DisposedError } from "@utils/errors";
 import assert from "node:assert";
 import * as path from "node:path";
 import PouchDB from "pouchdb";
 import PouchDBFind from "pouchdb-find";
 import {
+  type CollectionOptions,
   type FindManyResult,
   FindManyResultSchema,
   type FindManySearch,
@@ -27,14 +29,21 @@ PouchDB.plugin(PouchDBFind);
 
 export class Collection {
   private readonly pouch: PouchDB.Database;
+  private readonly locker: RecordLocker;
 
   private _disposed = false;
 
   constructor(
     private readonly database: Database,
     readonly name: string,
+    options?: CollectionOptions,
   ) {
     this.pouch = new PouchDB(path.join(database.directory, name));
+    this.locker = new RecordLocker({
+      duration: options?.duration,
+      timeout: options?.timeout,
+      maxQueueSize: options?.maxQueueSize,
+    });
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -44,6 +53,8 @@ export class Collection {
   get disposed(): boolean {
     return this._disposed;
   }
+
+  async acquire() {}
 
   async close(): Promise<boolean> {
     if (this.disposed) return false;
