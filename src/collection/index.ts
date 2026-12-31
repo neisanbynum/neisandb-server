@@ -11,6 +11,7 @@ import {
   type AcquireReturn,
   type CollectionOptions,
   type CreateIndexOptions,
+  CreateIndexOptionSchema,
   type DocumentID,
   DocumentIDSchema,
   DocumentSchema,
@@ -146,7 +147,11 @@ export class Collection {
   async createIndex(
     index: CreateIndexOptions,
   ): Promise<PouchDB.Find.CreateIndexResponse<{}>> {
-    return this.pouch.createIndex({ index });
+    return this.execute(() =>
+      this.pouch.createIndex({
+        index: CreateIndexOptionSchema.parse(index),
+      }),
+    );
   }
 
   private ensureConnected(): void {
@@ -283,7 +288,7 @@ export class Collection {
   }
 
   async getIndexes(): Promise<PouchDB.Find.GetIndexesResponse<{}>> {
-    return this.pouch.getIndexes();
+    return this.execute(() => this.pouch.getIndexes());
   }
 
   async insert(document: InsertData): Promise<string> {

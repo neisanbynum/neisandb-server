@@ -192,11 +192,11 @@ export const CreateIndexOptionSchema = z.object({
   fields: z
     .array(z.string().nonempty())
     .min(1)
-    .transform((fields) => new Set(fields).values()),
+    .transform((fields) => [...new Set(fields)]),
   name: z.string().nonempty().optional(),
   ddoc: z.string().nonempty().optional(),
   type: z.enum(["json"]).default("json"),
-  partial_filter_selector: FindOperatorSchema.optional(),
+  partial_filter_selector: FindFilterSchema.optional(),
 });
 export type CreateIndexOptions = z.input<typeof CreateIndexOptionSchema>;
 
