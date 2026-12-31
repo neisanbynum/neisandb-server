@@ -36,6 +36,7 @@ export class Collection {
   private readonly pouch: PouchDB.Database;
   private readonly locker: RecordLocker;
   private readonly pending = new Set<Promise<unknown>>();
+  private shutdown?: Promise<boolean>;
 
   private _disposed = false;
 
@@ -132,22 +133,7 @@ export class Collection {
   }
 
   async close(): Promise<boolean> {
-    if (this.disposed) return false;
-
-    this._disposed = true;
-
-    try {
-      await Promise.allSettled(this.pending);
-
-      await this.pouch.close();
-    } catch (error) {
-      this._disposed = false;
-      throw error;
-    }
-
-    this.locker.dispose();
-
-    return this.database.closeCollection(this);
+    return this.dispose(true);
   }
 
   private ensureConnected(): void {
@@ -173,22 +159,43 @@ export class Collection {
   }
 
   async destroy(): Promise<boolean> {
+    return this.dispose(false);
+  }
+
+  private async dispose(destroy: boolean): Promise<boolean> {
+    if (this.shutdown) {
+      await this.shutdown;
+      return false;
+    }
+
     if (this.disposed) return false;
 
     this._disposed = true;
 
+    this.shutdown = (async () => {
+      try {
+        await Promise.allSettled(this.pending);
+
+        if (destroy) {
+          await this.pouch.destroy();
+        } else {
+          await this.pouch.close();
+        }
+      } catch (error) {
+        this._disposed = false;
+        throw error;
+      }
+
+      this.locker.dispose();
+
+      return this.database.closeCollection(this);
+    })();
+
     try {
-      await Promise.allSettled(this.pending);
-
-      await this.pouch.destroy();
-    } catch (error) {
-      this._disposed = false;
-      throw error;
+      return await this.shutdown;
+    } finally {
+      this.shutdown = undefined;
     }
-
-    this.locker.dispose();
-
-    return this.database.closeCollection(this);
   }
 
   async drop(): Promise<boolean> {

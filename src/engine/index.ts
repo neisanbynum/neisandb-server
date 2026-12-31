@@ -9,6 +9,7 @@ import * as path from "node:path";
 export class Database {
   readonly name: string;
   readonly directory: string;
+  private shutdown?: Promise<void>;
 
   private readonly collections = new EnhancedMap<string, Collection>();
 
@@ -33,12 +34,37 @@ export class Database {
   }
 
   async close(): Promise<void> {
+    if (this.shutdown) return this.shutdown;
     if (this.disposed) return;
+
     this._disposed = true;
 
-    const collections = Array.from(this.collections.values());
+    this.shutdown = (async () => {
+      const collections = Array.from(this.collections.values());
 
-    await Promise.all(collections.map((collection) => collection.close()));
+      const results = await Promise.allSettled(
+        collections.map((collection) => collection.close()),
+      );
+
+      const errors = results
+        .filter((result) => result.status === "rejected")
+        .map((result) => result.reason);
+
+      if (errors.length) {
+        this._disposed = false;
+
+        throw new AggregateError(
+          errors,
+          `Failed to close database "${this.name}"`,
+        );
+      }
+    })();
+
+    try {
+      await this.shutdown;
+    } finally {
+      this.shutdown = undefined;
+    }
   }
 
   closeCollection(collection: Collection): boolean {
