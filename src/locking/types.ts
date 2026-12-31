@@ -1,5 +1,8 @@
 import * as z from "zod/v4";
 
+export const RecordLockKeySchema = z.uuidv4("Invalid Record Lock Key");
+export type RecordLockKey = z.infer<typeof RecordLockKeySchema>;
+
 export interface RecordLock {
   key: string;
   _rev: string | null;

@@ -1,4 +1,4 @@
-import { RecordLockerOptionSchema } from "@locking/types";
+import { RecordLockerOptionSchema, RecordLockKeySchema } from "@locking/types";
 import * as z from "zod/v4";
 
 // Shared
@@ -23,6 +23,13 @@ export type DocumentArray = Array<Document>;
 // Collection
 export const CollectionOptionSchema = RecordLockerOptionSchema;
 export type CollectionOptions = z.input<typeof CollectionOptionSchema>;
+
+// Acquire Operation
+export const AcquireReturnSchema = z.object({
+  key: RecordLockKeySchema,
+  document: DocumentSchema,
+});
+export type AcquireReturn = z.infer<typeof AcquireReturnSchema>;
 
 // Find Operation
 export const FindValueSchema = z.union([

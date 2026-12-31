@@ -6,6 +6,7 @@ import * as path from "node:path";
 import PouchDB from "pouchdb";
 import PouchDBFind from "pouchdb-find";
 import {
+  type AcquireReturn,
   type CollectionOptions,
   type FindManyResult,
   FindManyResultSchema,
@@ -54,7 +55,7 @@ export class Collection {
     return this._disposed;
   }
 
-  async acquire() {}
+  async acquire(): Promise<AcquireReturn> {}
 
   async close(): Promise<boolean> {
     if (this.disposed) return false;
