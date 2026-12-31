@@ -18,6 +18,8 @@
       "@engine/*": ["./src/engine/*.ts"],
       "@locking": ["./src/locking/index.ts"],
       "@locking/*": ["./src/locking/*.ts"],
+      "@server": ["./src/server/index.ts"],
+      "@server/*": ["./src/server/*.ts"],
       "@utils": ["./src/utils/index.ts"],
       "@utils/*": ["./src/utils/*.ts"]
     },

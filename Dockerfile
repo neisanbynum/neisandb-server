@@ -20,6 +20,7 @@ COPY src/ ./src/
 ENV NODE_ENV=development
 ENV NEISANDB_DATA_DIR=/var/lib/neisandb
 ENV NEISANDB_PORT=7400
+ENV NEISANDB_HOST=0.0.0.0
 
 EXPOSE 7400
 
@@ -40,6 +41,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEISANDB_DATA_DIR=/var/lib/neisandb
 ENV NEISANDB_PORT=7400
+ENV NEISANDB_HOST=0.0.0.0
 
 RUN mkdir -p /var/lib/neisandb \
     && chown bun:bun /var/lib/neisandb
