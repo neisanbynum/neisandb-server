@@ -3,6 +3,7 @@ import { RecordLocker } from "@locking";
 import { LockTimeoutError } from "@locking/errors";
 import { type RecordLockKey, RecordLockKeySchema } from "@locking/types";
 import { DisposedError } from "@utils/errors";
+import { Mutex } from "async-mutex";
 import assert from "node:assert";
 import * as path from "node:path";
 import PouchDB from "pouchdb";
@@ -47,6 +48,7 @@ export class Collection {
   private readonly pouch: PouchDB.Database;
   private readonly locker: RecordLocker;
   private readonly pending = new Set<Promise<unknown>>();
+  private readonly indexMutex = new Mutex();
   private shutdown?: Promise<boolean>;
 
   private _disposed = false;
@@ -151,9 +153,11 @@ export class Collection {
     index: CreateIndexOptions,
   ): Promise<PouchDB.Find.CreateIndexResponse<{}>> {
     return this.execute(() =>
-      this.pouch.createIndex({
-        index: CreateIndexOptionSchema.parse(index),
-      }),
+      this.indexMutex.runExclusive(() =>
+        this.pouch.createIndex({
+          index: CreateIndexOptionSchema.parse(index),
+        }),
+      ),
     );
   }
 
@@ -191,24 +195,30 @@ export class Collection {
   async deleteIndex(
     index: DeleteIndexOptions,
   ): Promise<PouchDB.Find.DeleteIndexResponse<{}>> {
-    return this.execute(async () => {
-      const opts = DeleteIndexOptionSchema.parse(index);
+    return this.execute(() =>
+      this.indexMutex.runExclusive(async () => {
+        const opts = DeleteIndexOptionSchema.parse(index);
 
-      const { indexes } = await this.pouch.getIndexes();
+        try {
+          return await this.pouch.deleteIndex(opts);
+        } catch (error: unknown) {
+          const { indexes } = await this.pouch.getIndexes();
 
-      const exists = indexes.some(
-        (index) =>
-          index.name === opts.name &&
-          index.ddoc === opts.ddoc &&
-          index.type === opts.type,
-      );
+          const exists = indexes.some(
+            (index) =>
+              index.name === opts.name &&
+              index.ddoc === opts.ddoc &&
+              index.type === opts.type,
+          );
 
-      if (!exists) {
-        throw new IndexNotFoundError(opts.name, opts.ddoc);
-      }
+          if (!exists) {
+            throw new IndexNotFoundError(opts.name, opts.ddoc);
+          }
 
-      return this.pouch.deleteIndex(opts);
-    });
+          throw error;
+        }
+      }),
+    );
   }
 
   async destroy(): Promise<boolean> {
