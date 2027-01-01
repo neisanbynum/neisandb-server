@@ -1,0 +1,31 @@
+{
+    "_local": {
+        "permissions": {
+            "01a2d2f9-e4f6-72aa-93cc-ee7fb3a968b8": [
+                "read",
+                "write"
+            ]
+        }
+    },
+    "01a2d2f7-7ad4-70bf-b9f0-6adbb6459238": {
+        "username": "root",
+        "password": "password",
+        "disabled": true,
+        "created": 1798835548,
+        "updated": 1798835548
+    },
+    "01a2d2f9-e4f6-72aa-93cc-ee7fb3a968b8": {
+        "username": "database_user",
+        "password": "some_password",
+        "disabled": false,
+        "created": 1798835548,
+        "updated": 1798835548
+    },
+    "01a2d2f4-f4f2-7370-a0b8-aadca3c6edb0": {
+        "username": "collection_user",
+        "password": "some_password",
+        "disabled": false,
+        "created": 1798835548,
+        "updated": 1798835548
+    }
+}
