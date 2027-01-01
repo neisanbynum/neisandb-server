@@ -199,24 +199,20 @@ export class Collection {
       this.indexMutex.runExclusive(async () => {
         const opts = DeleteIndexOptionSchema.parse(index);
 
-        try {
-          return await this.pouch.deleteIndex(opts);
-        } catch (error: unknown) {
-          const { indexes } = await this.pouch.getIndexes();
+        const { indexes } = await this.pouch.getIndexes();
 
-          const exists = indexes.some(
-            (index) =>
-              index.name === opts.name &&
-              index.ddoc === opts.ddoc &&
-              index.type === opts.type,
-          );
+        const exists = indexes.some(
+          (index) =>
+            index.name === opts.name &&
+            index.ddoc === opts.ddoc &&
+            index.type === opts.type,
+        );
 
-          if (!exists) {
-            throw new IndexNotFoundError(opts.name, opts.ddoc);
-          }
-
-          throw error;
+        if (!exists) {
+          throw new IndexNotFoundError(opts.name, opts.ddoc);
         }
+
+        return this.pouch.deleteIndex(opts);
       }),
     );
   }
