@@ -54,7 +54,6 @@ describe("Collection inserts and queries", () => {
       expect(await users.findOne(id)).toEqual({
         ...data,
         _id: id,
-        _rev: expect.any(String),
       });
       expect(data).not.toHaveProperty("_id");
     },
@@ -100,7 +99,6 @@ describe("Collection inserts and queries", () => {
     expect(await users.findOne({ age: 30 }, { fields: ["name"] })).toEqual({
       name: "Ada",
       _id: id,
-      _rev: expect.any(String),
     });
   });
 

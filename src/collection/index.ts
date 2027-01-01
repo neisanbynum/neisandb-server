@@ -23,8 +23,6 @@ import {
   FindManyResultSchema,
   type FindManySearch,
   FindManySearchSchema,
-  type FindOneResult,
-  FindOneResultSchema,
   type FindOneSearch,
   FindOneSearchSchema,
   type FindOptions,
@@ -35,10 +33,12 @@ import {
   InsertManyDataSchema,
   type InsertManyResult,
   InsertManyResultSchema,
+  type QueryReturn,
+  QueryReturnSchema,
+  type ReturnedDocument,
+  ReturnedDocumentSchema,
   type UpdateData,
   UpdateDataSchema,
-  type UpdateResult,
-  UpdateResultSchema,
 } from "./types";
 import { applyUpdate } from "./utils";
 
@@ -110,9 +110,13 @@ export class Collection {
       try {
         signal?.throwIfAborted();
 
-        const result = await this.findOne(
-          typeof selector === "string" ? id : { ...selector, _id: id },
-        );
+        const result = await this.query({
+          selector:
+            typeof selector === "string"
+              ? { _id: id }
+              : { ...selector, _id: id },
+          limit: 1,
+        });
 
         this.ensureConnected();
         signal?.throwIfAborted();
@@ -121,14 +125,14 @@ export class Collection {
           throw new LockTimeoutError(id);
         }
 
-        if (!result) {
+        if (result.length === 0) {
           if (typeof selector === "string") return null;
           if (timeout === 0) return null;
 
           continue;
         }
 
-        const { _rev, ...document } = result;
+        const { _rev, ...document } = QueryReturnSchema.parse(result).at(0)!;
 
         if (!this.locker.setRevision(id, key, _rev)) {
           throw new LockTimeoutError(id);
@@ -136,7 +140,7 @@ export class Collection {
 
         acquired = true;
 
-        return { key, document };
+        return { key, document: ReturnedDocumentSchema.parse(document) };
       } finally {
         if (!acquired) {
           this.locker.unlock(id, key);
@@ -289,14 +293,14 @@ export class Collection {
         ...opts,
       });
 
-      return FindManyResultSchema.parse(result.docs);
+      return FindManyResultSchema.parse(result);
     });
   }
 
   async findOne(
     search: FindOneSearch,
     options?: FindOptions,
-  ): Promise<FindOneResult | null> {
+  ): Promise<ReturnedDocument | null> {
     this.ensureConnected();
 
     const selector = FindOneSearchSchema.parse(search);
@@ -309,9 +313,9 @@ export class Collection {
         limit: 1,
       });
 
-      const doc = results.docs.at(0);
+      const doc = results.at(0);
 
-      return !doc ? null : FindOneResultSchema.parse(doc);
+      return !doc ? null : ReturnedDocumentSchema.parse(doc);
     });
   }
 
@@ -368,9 +372,11 @@ export class Collection {
     });
   }
 
-  private async query(request: Parameters<typeof this.pouch.find>[0]) {
+  private async query(
+    request: Parameters<typeof this.pouch.find>[0],
+  ): Promise<QueryReturn> {
     try {
-      return await this.pouch.find(request);
+      return QueryReturnSchema.parse((await this.pouch.find(request)).docs);
     } catch (error: unknown) {
       if (
         error instanceof Error &&
@@ -417,20 +423,20 @@ export class Collection {
     id: DocumentID,
     key: RecordLockKey,
     update: UpdateData,
-  ): Promise<UpdateResult | null> {
+  ): Promise<ReturnedDocument | null> {
     const _id = DocumentIDSchema.parse(id);
     const lockKey = RecordLockKeySchema.parse(key);
     const data = UpdateDataSchema.parse(update);
 
     return this.execute(async () => {
-      let result: UpdateResult | null = null;
+      let result: ReturnedDocument | null = null;
 
       const committed = await this.locker.commit(_id, lockKey, async (_rev) => {
         const current = await this.pouch.get(_id, {
           rev: _rev,
         });
 
-        const document = UpdateResultSchema.parse(
+        const document = ReturnedDocumentSchema.parse(
           applyUpdate(DocumentSchema.parse(current), data),
         );
 

@@ -20,6 +20,17 @@ export const DocumentArraySchema = z.array(
 );
 export type DocumentArray = Array<Document>;
 
+export const ReturnedDocumentSchema = z
+  .object({
+    _id: DocumentIDSchema,
+  })
+  .catchall(z.json())
+  .transform((doc) => {
+    if ("_rev" in doc) delete doc._rev;
+    return doc;
+  });
+export type ReturnedDocument = z.infer<typeof ReturnedDocumentSchema>;
+
 // Collection
 export const CollectionOptionSchema = RecordLockerOptionSchema;
 export type CollectionOptions = z.input<typeof CollectionOptionSchema>;
@@ -176,15 +187,17 @@ export const FindOptionsSchema = z
   .prefault({});
 export type FindOptions = z.input<typeof FindOptionsSchema>;
 
-export const FindOneResultSchema = z
-  .object({
-    _id: DocumentIDSchema,
-    _rev: z.string(),
-  })
-  .catchall(z.json());
-export type FindOneResult = z.infer<typeof FindOneResultSchema>;
+export const QueryReturnSchema = z.array(
+  z
+    .object({
+      _id: DocumentIDSchema,
+      _rev: z.string(),
+    })
+    .catchall(z.json()),
+);
+export type QueryReturn = z.infer<typeof QueryReturnSchema>;
 
-export const FindManyResultSchema = z.array(FindOneResultSchema);
+export const FindManyResultSchema = z.array(ReturnedDocumentSchema);
 export type FindManyResult = z.infer<typeof FindManyResultSchema>;
 
 // Index Operation
@@ -294,14 +307,3 @@ export const UpdateDataSchema = z
     });
   }, "Conflicting update paths");
 export type UpdateData = z.input<typeof UpdateDataSchema>;
-
-export const UpdateResultSchema = z
-  .object({
-    _id: DocumentIDSchema,
-  })
-  .catchall(z.json())
-  .transform((doc) => {
-    if ("_rev" in doc) delete doc._rev;
-    return doc;
-  });
-export type UpdateResult = z.infer<typeof UpdateResultSchema>;
