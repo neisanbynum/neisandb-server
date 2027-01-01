@@ -2,10 +2,7 @@
     "_local": {
         "permissions": {
             "01a2d2f4-f4f2-7370-a0b8-aadca3c6edb0": [
-                "read",
-                "write",
-                "modify",
-                "delete"
+                "*"
             ]
         }
     }

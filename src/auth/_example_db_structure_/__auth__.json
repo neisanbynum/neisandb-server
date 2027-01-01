@@ -1,10 +1,19 @@
 {
     "_local": {
         "permissions": {
-            "01a2d2f9-e4f6-72aa-93cc-ee7fb3a968b8": [
-                "read",
-                "write"
-            ]
+            "01a2d2f9-e4f6-72aa-93cc-ee7fb3a968b8": {
+                "data": [
+                    "read",
+                    "write",
+                    "modify",
+                    "delete"
+                ],
+                "user": [
+                    "read",
+                    "write"
+                ],
+                "auth": []
+            }
         }
     },
     "01a2d2f7-7ad4-70bf-b9f0-6adbb6459238": {
