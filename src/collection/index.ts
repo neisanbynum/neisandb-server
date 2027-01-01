@@ -7,6 +7,7 @@ import assert from "node:assert";
 import * as path from "node:path";
 import PouchDB from "pouchdb";
 import PouchDBFind from "pouchdb-find";
+import { IndexNotFoundError, IndexRequiredError } from "./errors";
 import {
   type AcquireReturn,
   type CollectionOptions,
@@ -190,9 +191,24 @@ export class Collection {
   async deleteIndex(
     index: DeleteIndexOptions,
   ): Promise<PouchDB.Find.DeleteIndexResponse<{}>> {
-    return this.execute(() =>
-      this.pouch.deleteIndex(DeleteIndexOptionSchema.parse(index)),
-    );
+    return this.execute(async () => {
+      const opts = DeleteIndexOptionSchema.parse(index);
+
+      const { indexes } = await this.pouch.getIndexes();
+
+      const exists = indexes.some(
+        (index) =>
+          index.name === opts.name &&
+          index.ddoc === opts.ddoc &&
+          index.type === opts.type,
+      );
+
+      if (!exists) {
+        throw new IndexNotFoundError(opts.name, opts.ddoc);
+      }
+
+      return this.pouch.deleteIndex(opts);
+    });
   }
 
   async destroy(): Promise<boolean> {
@@ -262,7 +278,7 @@ export class Collection {
     const opts = FindOptionsSchema.parse(options);
 
     return this.execute(async () => {
-      const result = await this.pouch.find({
+      const result = await this.query({
         selector: FindManySearchSchema.parse(search),
         ...opts,
       });
@@ -281,7 +297,7 @@ export class Collection {
     const opts = FindOptionsSchema.parse(options);
 
     return this.execute(async () => {
-      const results = await this.pouch.find({
+      const results = await this.query({
         selector: typeof selector === "string" ? { _id: selector } : selector,
         ...opts,
         limit: 1,
@@ -344,6 +360,22 @@ export class Collection {
         ),
       );
     });
+  }
+
+  private async query(request: Parameters<typeof this.pouch.find>[0]) {
+    try {
+      return await this.pouch.find(request);
+    } catch (error: unknown) {
+      if (
+        error instanceof Error &&
+        error.message.startsWith("Cannot sort on field(s)") &&
+        error.message.endsWith("when using the default index")
+      ) {
+        throw new IndexRequiredError();
+      }
+
+      throw error;
+    }
   }
 
   release(id: DocumentID, key: RecordLockKey): boolean {

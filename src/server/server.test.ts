@@ -102,3 +102,61 @@ check("HTTP batch writes, queries and index lifecycle", async (post) => {
   await post("deleteIndex", { index: { ddoc: index.id, name: index.name } });
   expect((await post("getIndexes")).indexes).toHaveLength(1);
 });
+
+check("sorting without an index returns INDEX_REQUIRED", async (post) => {
+  await post("insert", {
+    document: { age: 25 },
+  });
+
+  const error = await post(
+    "find",
+    {
+      search: { age: { $gte: 18 } },
+      options: { sort: ["age"] },
+    },
+    400,
+  );
+
+  expect(error).toBe("INDEX_REQUIRED");
+});
+
+check("deleting a nonexistent index returns INDEX_NOT_FOUND", async (post) => {
+  const error = await post(
+    "deleteIndex",
+    {
+      index: {
+        name: "missing",
+        ddoc: "_design/missing",
+      },
+    },
+    404,
+  );
+
+  expect(error).toBe("INDEX_NOT_FOUND");
+});
+
+check("incorrect index name preserves existing indexes", async (post) => {
+  const index = await post("createIndex", {
+    index: {
+      name: "byAge",
+      fields: ["age"],
+    },
+  });
+
+  const error = await post(
+    "deleteIndex",
+    {
+      index: {
+        name: "incorrect",
+        ddoc: index.id,
+      },
+    },
+    404,
+  );
+
+  expect(error).toBe("INDEX_NOT_FOUND");
+
+  const { indexes } = await post("getIndexes");
+
+  expect(indexes).toHaveLength(2);
+});

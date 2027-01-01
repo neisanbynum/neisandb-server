@@ -1,3 +1,4 @@
+import { IndexNotFoundError, IndexRequiredError } from "@collection/errors";
 import { DatabaseManager } from "@engine";
 import {
   DisposedLockerError,
@@ -42,13 +43,22 @@ function handleError(error: unknown) {
   if (error instanceof LockTimeoutError) return failure(409, "LOCK_TIMEOUT");
   if (error instanceof LockError) return failure(409, "LOCKED");
   if (error instanceof LockQueueFullError) return failure(429, "QUEUE_FULL");
-  if (error instanceof DisposedError || error instanceof DisposedLockerError)
+  if (error instanceof DisposedError || error instanceof DisposedLockerError) {
     return failure(503, "UNAVAILABLE");
+  }
   if (
     error instanceof TypeError &&
     error.message.startsWith("Cannot traverse non-object property")
-  )
+  ) {
     return failure(400, "INVALID_UPDATE_PATH");
+  }
+  if (error instanceof IndexRequiredError) {
+    return failure(400, "INDEX_REQUIRED");
+  }
+
+  if (error instanceof IndexNotFoundError) {
+    return failure(404, "INDEX_NOT_FOUND");
+  }
   if (error && typeof error === "object" && "status" in error) {
     if (error.status === 409) return failure(409, "CONFLICT");
     if (error.status === 404) return failure(404, "NOT_FOUND");
