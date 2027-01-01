@@ -110,13 +110,15 @@ export class Collection {
       try {
         signal?.throwIfAborted();
 
-        const result = await this.query({
-          selector:
-            typeof selector === "string"
-              ? { _id: id }
-              : { ...selector, _id: id },
-          limit: 1,
-        });
+        const result = await this.execute(() =>
+          this.query({
+            selector:
+              typeof selector === "string"
+                ? { _id: id }
+                : { ...selector, _id: id },
+            limit: 1,
+          }),
+        );
 
         this.ensureConnected();
         signal?.throwIfAborted();
@@ -132,15 +134,17 @@ export class Collection {
           continue;
         }
 
-        const { _rev, ...document } = QueryReturnSchema.parse(result).at(0)!;
+        const { _rev, ...document } = result.at(0)!;
 
         if (!this.locker.setRevision(id, key, _rev)) {
           throw new LockTimeoutError(id);
         }
 
+        const returned = ReturnedDocumentSchema.parse(document);
+
         acquired = true;
 
-        return { key, document: ReturnedDocumentSchema.parse(document) };
+        return { key, document: returned };
       } finally {
         if (!acquired) {
           this.locker.unlock(id, key);

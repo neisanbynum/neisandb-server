@@ -38,7 +38,7 @@ export type CollectionOptions = z.input<typeof CollectionOptionSchema>;
 // Acquire Operation
 export const AcquireReturnSchema = z.object({
   key: RecordLockKeySchema,
-  document: DocumentSchema,
+  document: ReturnedDocumentSchema,
 });
 export type AcquireReturn = z.infer<typeof AcquireReturnSchema>;
 
