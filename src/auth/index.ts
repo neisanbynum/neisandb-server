@@ -1,15 +1,18 @@
-import PouchDB from "pouchdb";
-import type { Database } from "@engine/database";
-import * as path from "node:path";
+import { Collection } from "@collection";
 import {
+  InsertDataSchema,
+  type DocumentID,
+  type FindCondition,
+  type FindFilter,
+} from "@collection/types";
+import type { Database } from "@engine/database";
+import { Mutex } from "async-mutex";
+import {
+  CreateDatabaseUserSchema,
   DatabaseUserSchema,
   type CreateDatabaseUserData,
   type DatabaseUser,
 } from "./types";
-import { Collection } from "@collection";
-import type { DocumentID, FindCondition, FindFilter } from "@collection/types";
-
-import * as z from "zod/v4";
 
 type AuthFindFilter = {
   [K in keyof DatabaseUser]?: FindCondition | FindFilter | Array<FindFilter>;
@@ -17,45 +20,51 @@ type AuthFindFilter = {
 
 export class DatabaseAuth {
   private readonly users: Collection;
+  private readonly mutex = new Mutex();
 
   constructor(database: Database) {
     this.users = new Collection(database, "__auth__");
   }
 
-  [Symbol.dispose]() {
-    return this.users.close();
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.close();
   }
 
   async authenticateUser(
     search: DocumentID | AuthFindFilter,
     password: string,
   ): Promise<boolean> {
-    const user = await (typeof search === "string"
-      ? this.getUser(search)
-      : this.getUser(search));
+    const user = await this.getUser(search);
     if (!user || !user.active) return false;
 
     return Bun.password.verify(password, user.password);
   }
 
-  async createUser({
-    username,
-    password,
-  }: CreateDatabaseUserData): Promise<DocumentID | null> {
-    const now = Date.now();
+  async createUser(data: CreateDatabaseUserData): Promise<DocumentID | null> {
+    const { username, password } = CreateDatabaseUserSchema.parse(data);
 
-    const user = DatabaseUserSchema.parse({
-      username,
-      password: Bun.password.hashSync(password, "argon2id"),
-      active: true,
-      permissions: {
-        data: ["read"],
-      },
-      created: now,
-      updated: now,
+    const hash = await Bun.password.hash(password, "argon2id");
+
+    return this.mutex.runExclusive(async () => {
+      if (await this.getUser({ username })) {
+        return null;
+      }
+
+      const now = Date.now();
+
+      const user = DatabaseUserSchema.omit({
+        _id: true,
+      }).parse({
+        username,
+        password: hash,
+        active: true,
+        permissions: {},
+        created: now,
+        updated: now,
+      });
+
+      return this.users.insert(InsertDataSchema.parse(user));
     });
-
-    return this.users.insert(user as any);
   }
 
   async getUser(
