@@ -45,7 +45,7 @@ import { applyUpdate } from "./utils";
 PouchDB.plugin(PouchDBFind);
 
 export class Collection {
-  private readonly pouch: PouchDB.Database;
+  protected readonly pouch: PouchDB.Database<{}>;
   private readonly locker: RecordLocker;
   private readonly pending = new Set<Promise<unknown>>();
   private readonly indexMutex = new Mutex();

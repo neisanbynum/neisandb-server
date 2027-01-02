@@ -1,4 +1,4 @@
-import { NormalizedNameSchema } from "@utils/naming";
+import { NORMALIZED_NAME_PATTERN, NormalizedNameSchema } from "@utils/naming";
 import * as z from "zod/v4";
 
 type Prettier<T> = { [K in keyof T]: T[K] } & {};
@@ -26,15 +26,27 @@ export type Scope = z.infer<typeof ScopeSchema>;
 
 export const CollectionScopeSchema = z
   .templateLiteral([
-    NormalizedNameSchema,
+    z.string().regex(NORMALIZED_NAME_PATTERN),
     ".",
     ScopeSchema.extract(["data", "index"]),
   ])
-  .transform((scope) => scope.toLowerCase());
+  .refine(
+    (scope) => NormalizedNameSchema.safeParse(scope.split(".")[0]).success,
+    "Invalid collection name",
+  )
+  .transform((scope) => scope.toLowerCase() as typeof scope);
 export type CollectionScope = z.infer<typeof CollectionScopeSchema>;
 
-export const UserPermissionsSchema = z.partialRecord(
+export const PermissionsRecord = z.partialRecord(
   z.union([ScopeSchema, CollectionScopeSchema]),
   GrantSchema,
 );
+export const UserPermissionsSchema = z
+  .record(z.string(), z.unknown())
+  .refine((input) => {
+    const keys = Object.keys(input);
+
+    return new Set(keys.map((key) => key.toLowerCase())).size === keys.length;
+  }, "Duplicate normalized permission scope")
+  .pipe(PermissionsRecord);
 export type UserPermissions = Prettier<z.infer<typeof UserPermissionsSchema>>;
