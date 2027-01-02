@@ -44,8 +44,6 @@ export class DatabaseAuth {
   async createUser(data: CreateDatabaseUserData): Promise<DocumentID | null> {
     const { username, password } = CreateDatabaseUserSchema.parse(data);
 
-    const hash = await Bun.password.hash(password, "argon2id");
-
     return this.mutex.runExclusive(async () => {
       if (await this.getUser({ username })) {
         return null;
@@ -57,7 +55,7 @@ export class DatabaseAuth {
         _id: true,
       }).parse({
         username,
-        password: hash,
+        password: Bun.password.hashSync(password, "argon2id"),
         active: true,
         permissions: {},
         created: now,
