@@ -2,9 +2,9 @@ import { Collection } from "@collection";
 import { EnhancedMap } from "@utils/enhanced-map";
 import { DisposedError } from "@utils/errors";
 import { NormalizedNameSchema } from "@utils/naming";
-
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { DatabaseAuth } from "../auth";
 
 export class Database {
   readonly name: string;
@@ -12,6 +12,7 @@ export class Database {
   private shutdown?: Promise<void>;
 
   private readonly collections = new EnhancedMap<string, Collection>();
+  private readonly auth: DatabaseAuth;
 
   private _disposed = false;
 
@@ -23,6 +24,8 @@ export class Database {
       this.name,
     );
     fs.mkdirSync(this.directory, { recursive: true });
+
+    this.auth = new DatabaseAuth(this);
   }
 
   async [Symbol.asyncDispose](): Promise<void> {
@@ -42,9 +45,10 @@ export class Database {
     this.shutdown = (async () => {
       const collections = Array.from(this.collections.values());
 
-      const results = await Promise.allSettled(
-        collections.map((collection) => collection.close()),
-      );
+      const results = await Promise.allSettled([
+        ...collections.map((collection) => collection.close()),
+        this.auth.close(),
+      ]);
 
       const errors = results
         .filter((result) => result.status === "rejected")

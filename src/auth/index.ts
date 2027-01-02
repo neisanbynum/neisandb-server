@@ -14,9 +14,7 @@ import {
   type DatabaseUser,
 } from "./types";
 
-type AuthFindFilter = {
-  [K in keyof DatabaseUser]?: FindCondition | FindFilter | Array<FindFilter>;
-};
+export type AuthFindFilter = { username: string };
 
 export class DatabaseAuth {
   private readonly users: Collection;
@@ -74,7 +72,7 @@ export class DatabaseAuth {
     return user ? DatabaseUserSchema.parse(user) : null;
   }
 
-  async close(): Promise<boolean> {
-    return this.users.close();
+  async close(): Promise<void> {
+    await this.users.close();
   }
 }

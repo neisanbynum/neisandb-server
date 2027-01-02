@@ -55,7 +55,7 @@ export type UserPermissions = Prettier<z.infer<typeof UserPermissionsSchema>>;
 
 export const DatabaseUserSchema = z.object({
   _id: DocumentIDSchema,
-  username: z.string().min(4),
+  username: z.string().trim().min(4).max(64),
   password: z.string().nonempty(),
   active: z.boolean(),
   permissions: UserPermissionsSchema,
