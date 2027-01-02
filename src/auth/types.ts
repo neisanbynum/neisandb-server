@@ -1,3 +1,4 @@
+import { DocumentIDSchema } from "@collection/types";
 import { NORMALIZED_NAME_PATTERN, NormalizedNameSchema } from "@utils/naming";
 import * as z from "zod/v4";
 
@@ -52,11 +53,12 @@ export const UserPermissionsSchema = z
 export type UserPermissions = Prettier<z.infer<typeof UserPermissionsSchema>>;
 
 export const DatabaseUserSchema = z.object({
+  _id: DocumentIDSchema,
   username: z.string().min(4),
-  password: z.string().min(8).max(128),
+  password: z.string().nonempty(),
   active: z.boolean(),
   permissions: UserPermissionsSchema,
-  create: z.coerce.number(),
+  created: z.coerce.number(),
   updated: z.coerce.number(),
 });
 export type DatabaseUser = z.infer<typeof DatabaseUserSchema>;

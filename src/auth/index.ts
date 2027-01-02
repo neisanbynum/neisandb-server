@@ -8,28 +8,20 @@ import type { DocumentID, FindCondition, FindFilter } from "@collection/types";
 import * as z from "zod/v4";
 
 type AuthFindFilter = {
-  [K in keyof DatabaseUser]: FindCondition | FindFilter | Array<FindFilter>;
+  [K in keyof DatabaseUser]?: FindCondition | FindFilter | Array<FindFilter>;
 };
 
-export class DatabaseAuth extends Collection {
-  protected override readonly pouch: PouchDB.Database<DatabaseUser>;
+export class DatabaseAuth {
+  private readonly users: Collection;
 
   constructor(database: Database) {
-    super(database, "__auth__");
-    this.pouch = new PouchDB(path.join(database.directory, "__auth__"));
+    this.users = new Collection(database, "__auth__");
   }
 
-  getUser(_id: DocumentID): Promise<DatabaseUser | null>;
-  getUser(filter: AuthFindFilter): Promise<DatabaseUser | null>;
-  async getUser(
-    search: DocumentID | AuthFindFilter,
-  ): Promise<DatabaseUser | null> {
-    const user = await this.findOne(search);
-    return !user ? null : DatabaseUserSchema.parse(user);
+  [Symbol.dispose]() {
+    return this.users.close();
   }
 
-  authenticateUser(_id: DocumentID, password: string): Promise<boolean>;
-  authenticateUser(filter: AuthFindFilter, password: string): Promise<boolean>;
   async authenticateUser(
     search: DocumentID | AuthFindFilter,
     password: string,
@@ -37,8 +29,19 @@ export class DatabaseAuth extends Collection {
     const user = await (typeof search === "string"
       ? this.getUser(search)
       : this.getUser(search));
-    if (!user) return false;
+    if (!user || !user.active) return false;
 
     return Bun.password.verify(password, user.password);
+  }
+
+  async getUser(
+    search: DocumentID | AuthFindFilter,
+  ): Promise<DatabaseUser | null> {
+    const user = await this.users.findOne(search);
+    return user ? DatabaseUserSchema.parse(user) : null;
+  }
+
+  async close(): Promise<boolean> {
+    return this.users.close();
   }
 }
