@@ -9,9 +9,12 @@ import type { Database } from "@engine/database";
 import { Mutex } from "async-mutex";
 import {
   CreateDatabaseUserSchema,
+  DatabaseUsernameSchema,
   DatabaseUserSchema,
+  UserSearchSchema,
   type CreateDatabaseUserData,
   type DatabaseUser,
+  type UserSearch,
 } from "./types";
 
 export type AuthFindFilter = { username: string };
@@ -29,7 +32,7 @@ export class DatabaseAuth {
   }
 
   async authenticateUser(
-    search: DocumentID | AuthFindFilter,
+    search: UserSearch,
     password: string,
   ): Promise<boolean> {
     const user = await this.getUser(search);
@@ -65,10 +68,8 @@ export class DatabaseAuth {
     });
   }
 
-  async getUser(
-    search: DocumentID | AuthFindFilter,
-  ): Promise<DatabaseUser | null> {
-    const user = await this.users.findOne(search);
+  async getUser(search: UserSearch): Promise<DatabaseUser | null> {
+    const user = await this.users.findOne(UserSearchSchema.parse(search));
     return user ? DatabaseUserSchema.parse(user) : null;
   }
 

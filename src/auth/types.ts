@@ -53,9 +53,10 @@ export const UserPermissionsSchema = z
   .pipe(PermissionsRecord);
 export type UserPermissions = Prettier<z.infer<typeof UserPermissionsSchema>>;
 
+export const DatabaseUsernameSchema = z.string().trim().min(4).max(64);
 export const DatabaseUserSchema = z.object({
   _id: DocumentIDSchema,
-  username: z.string().trim().min(4).max(64),
+  username: DatabaseUsernameSchema,
   password: z.string().nonempty(),
   active: z.boolean(),
   permissions: UserPermissionsSchema,
@@ -70,3 +71,10 @@ export const CreateDatabaseUserSchema = DatabaseUserSchema.pick({
   password: z.string().min(8).max(128),
 });
 export type CreateDatabaseUserData = z.input<typeof CreateDatabaseUserSchema>;
+
+export const UserSearchSchema = z
+  .strictObject({
+    username: DatabaseUsernameSchema,
+  })
+  .or(DocumentIDSchema);
+export type UserSearch = z.infer<typeof UserSearchSchema>;
