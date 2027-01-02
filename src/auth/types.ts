@@ -1,5 +1,6 @@
 import { DocumentIDSchema } from "@collection/types";
 import { NORMALIZED_NAME_PATTERN, NormalizedNameSchema } from "@utils/naming";
+import { password } from "bun";
 import * as z from "zod/v4";
 
 type Prettier<T> = { [K in keyof T]: T[K] } & {};
@@ -62,3 +63,10 @@ export const DatabaseUserSchema = z.object({
   updated: z.coerce.number(),
 });
 export type DatabaseUser = z.infer<typeof DatabaseUserSchema>;
+
+export const CreateDatabaseUserSchema = DatabaseUserSchema.pick({
+  username: true,
+}).extend({
+  password: z.string().min(8).max(128),
+});
+export type CreateDatabaseUserData = z.input<typeof CreateDatabaseUserSchema>;
